@@ -11,6 +11,7 @@ const bootstrap = 'p=newPlayer();p.ended=true;genLevel();resize();showBest();';
 const persist = source.match(/^function persist\(\)\{[^\r\n]*\}$/m)?.[0];
 assert.ok(source.includes(bootstrap) && source.includes(persist), 'Game bootstrap changed; review preview initialization');
 const preview = source
+  .replace('<script src="cookie-store.js"></script>', '')
   .replace('<title>심연 강하 — 1인칭 로그라이크</title>', '<title>레벨 업 화면 미리보기 — 심연 강하</title>')
   .replace("const SAVE_KEY='abyss_save_v2';", "const SAVE_KEY='abyss_levelup_preview';")
   .replace('const RUN_SAVE_ENABLED=true;', 'const RUN_SAVE_ENABLED=false;')

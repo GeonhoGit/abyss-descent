@@ -115,7 +115,7 @@ def decorate(canvas, doc):
         canvas.setFillColor(MUTED)
         canvas.drawString(MARGIN, HEIGHT - 27, '심연 강하  /  게임 기획서')
         canvas.setFont('Malgun', 8)
-        canvas.drawRightString(WIDTH - MARGIN, HEIGHT - 27, 'v1.0  ·  2026.11.15')
+        canvas.drawRightString(WIDTH - MARGIN, HEIGHT - 27, doc.revision_label)
     canvas.setStrokeColor(RULE)
     canvas.setLineWidth(0.5)
     canvas.line(MARGIN, 33, WIDTH - MARGIN, 33)
@@ -137,6 +137,11 @@ class DesignDocument(SimpleDocTemplate):
 
 def build():
     lines = SOURCE.read_text(encoding='utf-8-sig').splitlines()
+    revision = next((line for line in lines if line.startswith('버전 ')), '')
+    match = re.fullmatch(r'버전 ([\d.]+) \| (\d{4})년 (\d{1,2})월 (\d{1,2})일', revision)
+    if not match:
+        raise ValueError('기획서의 버전과 날짜 줄을 확인하세요.')
+    version, year, month, day = match.groups()
     flow = []
     i = 0
     while i < len(lines):
@@ -172,6 +177,7 @@ def build():
         i += 1
     doc = DesignDocument(str(OUTPUT), pagesize=A4, leftMargin=MARGIN, rightMargin=MARGIN,
                             topMargin=47, bottomMargin=45, pageCompression=1)
+    doc.revision_label = f'v{version}  ·  {year}.{int(month):02d}.{int(day):02d}'
     doc.build(flow, onFirstPage=decorate, onLaterPages=decorate)
     print(f'PDF: {OUTPUT}')
     print(f'PDF bytes: {OUTPUT.stat().st_size}')

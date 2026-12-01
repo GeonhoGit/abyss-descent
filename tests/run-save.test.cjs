@@ -11,7 +11,7 @@ function fresh(options={}){const game=loadGame(options);game.run('startGame()');
 test('a fresh app resumes the same dungeon, boss, player, items and in-flight projectiles',()=>{
   const game=fresh({savedData:{souls:84,best:9,meta:{vigor:2}}});
   game.run(`
-    floorN=5;genLevel();p.gold=123;p.hp=51;p.mana=37;p.has=[true,true,true,true,true,true];p.w=4;p.ammo={b:87,s:11};
+    floorN=5;genLevel();p.gold=123;p.hp=51;p.mana=37;p.has=[true,true,true,true,true,true,false,false];p.w=4;p.ammo={b:87,s:11};
     UPG.find(u=>u.id==='shock').f();p.ups.shock=1;UPG.find(u=>u.id==='armor').f();p.ups.armor=1;
     boss.awake=true;boss.hp-=123;boss.wind=.21;boss.wk='melee';
     enemyShot(boss,.5,17,SP.orbG,6.5);
@@ -57,7 +57,7 @@ test('pending level-up choices and the victory screen survive restarting the app
   assert.equal(next.run('state'),'upgrade');assert.equal(next.run('JSON.stringify(curChoices.map(u=>u.id))'),choices);
   const id=next.run('curChoices[0].id');next.run('chooseUpg(0)');assert.equal(next.run(`p.ups['${id}']`),1);
   assert.equal(JSON.parse(next.storage.get(RUN)).mode,'play');
-  next.run('floorN=15;genLevel();boss.dead=true;boss.hp=0;portal.open=true;enterPortal();');
+  next.run('floorN=100;genLevel();boss.dead=true;boss.hp=0;portal.open=true;enterPortal();');
   assert.equal(JSON.parse(next.storage.get(RUN)).mode,'win');
   const won=loadGame({sharedStorage:next.storage});assert.equal(won.run('resumeRun()'),true);
   assert.equal(won.run('state'),'win');assert.match(won.element('winStat').innerHTML,/군주가 무너졌습니다/);
@@ -77,10 +77,13 @@ test('malformed run saves are rejected before touching the current game or perma
     d=>d.player.ended=true,d=>d.extra={constructor:{bad:true}}
   ];
   for(const change of corruptions){
-    const data=structuredClone(valid);change(data);game.storage.set(RUN,JSON.stringify(data));
+    const data=structuredClone(valid);change(data);assert.equal(game.storage.set(RUN,JSON.stringify(data)),true);
     assert.equal(game.run('resumeRun()'),false);assert.equal(game.run('JSON.stringify({p,floorN,map:Array.from(map),save})'),before);
   }
-  for(const raw of ['{broken','null','x'.repeat(1500001)]){game.storage.set(RUN,raw);assert.equal(game.run('resumeRun()'),false);}
+  for(const raw of ['{broken','null']){assert.equal(game.storage.set(RUN,raw),true);assert.equal(game.run('resumeRun()'),false);}
+  assert.equal(game.storage.set(RUN,JSON.stringify(valid)),true);
+  assert.equal(game.storage.set(RUN,'x'.repeat(1500001)),false);
+  assert.equal(game.storage.get(RUN),JSON.stringify(valid),'an oversized payload leaves the previous snapshot intact');
   assert.equal(game.run('save.souls'),55);
 });
 
@@ -98,10 +101,12 @@ test('saving and quitting preserves the run, while finishing deletes it and cann
 
 test('write failures keep the current game open and never report a successful save',()=>{
   const first=fresh(),stored=first.storage.get(RUN);
-  const game=loadGame({sharedStorage:first.storage,storageError:true});assert.equal(game.run('resumeRun()'),true);
+  const game=loadGame({sharedStorage:first.storage,storageError:op=>op==='set'});assert.equal(game.run('resumeRun()'),true);
   game.run('p.gold=71;');assert.equal(game.run('suspendRun()'),false);
   assert.equal(game.run('state'),'play');assert.equal(game.run('p.gold'),71);assert.equal(game.run('p.ended'),false);
   assert.equal(game.storage.get(RUN),stored);assert.match(game.element('saveStatus').textContent,/저장하지 못했습니다/);
+  game.run('startGame()');
+  assert.equal(game.storage.get(RUN),stored,'starting a new game cannot erase the previous checkpoint before it is replaced');
 });
 
 test('five-second autosaves and page-hide checkpoints work while previews leave storage untouched',()=>{

@@ -30,10 +30,10 @@ const pending=`!!(mouseL||mouseRReq||dashReq||shockReq||eReq||keys.KeyW||keys.Ke
 test('both information views freeze the simulation and resume with only the next frame delta',()=>{
   const game=arena();
   game.dispatch('document','keydown',{code:'Tab'});
-  assert.equal(game.run('infoView'),'abilities');
+  assert.equal(game.run('infoView'),'weapons');
   const before=game.run(snapshot);
   game.run('for(let i=1;i<=90;i++)frame(1000+i*16);update(.5);');
-  assert.equal(game.run(snapshot),before,'abilities pause player/enemy timers, health, mana, projectiles and pickups');
+  assert.equal(game.run(snapshot),before,'weapon selection pauses player/enemy timers, health, mana, projectiles and pickups');
   game.dispatch('document','keydown',{code:'KeyM'});
   assert.equal(game.run('infoView'),'map');
   game.run('for(let i=1;i<=90;i++)frame(2440+i*16);frame(61000);update(.5);');
@@ -51,7 +51,7 @@ test('both information views freeze the simulation and resume with only the next
   assert.ok(game.run('p.mana')>42);
 });
 
-test('inspection clears queued actions and ignores gameplay inputs until the view is closed',()=>{
+test('the map clears queued actions and ignores gameplay inputs until it is closed',()=>{
   const game=arena();
   game.dispatch('document','keydown',{code:'KeyW'});
   game.dispatch('document','keydown',{code:'ShiftLeft'});
@@ -60,10 +60,11 @@ test('inspection clears queued actions and ignores gameplay inputs until the vie
   game.dispatch('c','mousedown',{button:0});
   game.dispatch('c','mousedown',{button:2});
   assert.equal(game.run(pending),true);
-  game.dispatch('document','keydown',{code:'Tab'});
-  assert.equal(game.run(pending),false,'opening the record clears movement, attacks and one-shot requests');
+  game.dispatch('document','keydown',{code:'KeyM'});
+  assert.equal(game.run('infoView'),'map');
+  assert.equal(game.run(pending),false,'opening the map clears movement, attacks and one-shot requests');
   const before=game.run(snapshot);
-  for(const code of ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ShiftLeft','Space','KeyF','KeyE','KeyQ','Digit6']){
+  for(const code of ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ShiftLeft','KeyF','KeyE','KeyQ','Digit6']){
     game.dispatch('document','keydown',{code});
   }
   game.dispatch('document','keydown',{code:'KeyW',repeat:true});
@@ -74,14 +75,16 @@ test('inspection clears queued actions and ignores gameplay inputs until the vie
   game.dispatch('c','mousedown',{button:2});
   assert.equal(game.run(snapshot),before,'camera, weapon, player and combat state stay unchanged');
   assert.equal(game.run(pending),false,'ignored inputs must not fire after resuming');
-  game.dispatch('document','keydown',{code:'KeyM'});
+  game.dispatch('document','keydown',{code:'Space'});
+  assert.equal(game.run(snapshot),before,'Space in the map must not queue a dash');
+  assert.equal(game.run(pending),false);
   game.dispatch('document','keydown',{code:'KeyM'});
   assert.equal(game.run('infoView'),null);
   assert.equal(game.run(pending),false);
   game.run('frame(1016);');
   assert.equal(game.run('p.x'),10.5,'closing the view does not replay held movement');
   game.dispatch('document','keydown',{code:'KeyW'});
-  game.dispatch('document','keydown',{code:'Digit3'});
+  game.dispatch('document','keydown',{code:'KeyQ'});
   game.dispatch('document','mousemove',{movementX:10,movementY:0});
   game.run('frame(1032);');
   assert.ok(game.run('p.x')>10.5,'fresh movement input works after closing');

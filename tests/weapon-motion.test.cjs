@@ -84,6 +84,28 @@ test('firearms rest on the center aiming axis without a sideways cant', () => {
   }
 });
 
+test('sword, crossbow and staff ease into and out of a dash without snapping when looking around', () => {
+  const game = gunGame(0);
+  const shift = (a, b) => Math.hypot(a.position[0] - b.position[0], a.position[1] - b.position[1]);
+  for (const weapon of [0, 4, 5]) {
+    game.run(`p=newPlayer();p.x=20;p.y=20;p.w=${weapon};p.has.fill(true);locked=true;keys.KeyD=false;`);
+    const held = game.run('viewTransform()');
+    game.dispatch('document', 'mousemove', { movementX: 120, movementY: -50 });
+    const looked = game.run('viewTransform()');
+    assert.equal(shift(held, looked), 0, 'mouse look moves the aim immediately while the weapon follows');
+    game.run('keys.KeyD=true;dashReq=true;update(1/240);');
+    const started = game.run('viewTransform()');
+    assert.ok(shift(looked, started) < 3, 'the first dash frame keeps the weapon close to its held pose');
+    game.run('for(let i=0;i<16;i++)update(1/120)');
+    const lowered = game.run('viewTransform()');
+    assert.ok(lowered.position[1] > held.position[1] + 4, 'the weapon visibly lowers during the dash');
+    game.run('keys.KeyD=false;for(let i=0;i<240;i++)update(1/120);p.time=0;');
+    const idleAgain = game.run('viewTransform()');
+    assert.ok(shift(held, idleAgain) < .2, 'idle posture returns after stopping');
+    assert.ok(Math.abs(idleAgain.angle - held.angle) < .002);
+  }
+});
+
 test('recoil stays on the aiming axis instead of rolling the whole gun sideways', () => {
   for (const weapon of [1, 2, 3]) {
     const game = gunGame(weapon);

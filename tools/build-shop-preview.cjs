@@ -11,13 +11,14 @@ const bootstrap = 'p=newPlayer();p.ended=true;genLevel();resize();showBest();';
 const persist = source.match(/^function persist\(\)\{[^\r\n]*\}$/m)?.[0];
 assert.ok(source.includes(bootstrap) && source.includes(persist), 'Review changed game bootstrap');
 const preview = source
+  .replace('<script src="cookie-store.js"></script>', '')
   .replace('<title>심연 강하 — 1인칭 로그라이크</title>', '<title>상인 화면 미리보기 — 심연 강하</title>')
   .replace("const SAVE_KEY='abyss_save_v2';", "const SAVE_KEY='abyss_shop_preview';")
   .replace('const RUN_SAVE_ENABLED=true;', 'const RUN_SAVE_ENABLED=false;')
   .replace(persist, 'function persist(){return true;} // This preview never writes player progress.')
   .replace(bootstrap, bootstrap + `
 p.gold=80;p.hp=p.maxhp;p.time=3;p.ended=false;floorN=2;
-p.w=1;p.has=[true,true,true,true,true,false];p.ammo.b=64;p.at=9;
+p.w=1;p.has=WEP.map(weapon=>weapon.id!=='staff');p.ammo.b=64;p.at=9;
 openShop();
 {
   const u=UPG.find(u=>u.id==='crit');
