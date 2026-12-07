@@ -20,7 +20,7 @@ test('attacks, empty trigger presses, upgrade choices and the first boss checkpo
   assert.deepEqual(read(game,'currentRunRecord().weaponUses'),[1,0,1,0,0,1,0,0]);
   assert.equal(game.run('currentRunRecord().equipped'),5);
   assert.equal(game.run('currentRunRecord().upgrades.shock'),1);
-  assert.equal(game.run('suspendRun()'),true);
+  assert.equal(game.run('saveRun()'),true);
   assert.equal(game.run('save.runHistory.length'),0);
   const next=loadGame({sharedStorage:game.storage});
   assert.equal(next.run('resumeRun()'),true);

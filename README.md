@@ -145,7 +145,6 @@ node --test --test-concurrency=1 tests/*.test.cjs
 | `docs/superpowers/plans/2026-11-13-dark-fantasy.md` | 그래픽 개선 작업 계획과 확인 사항입니다. |
 | `docs/superpowers/plans/2026-11-15-pause-balance-resume.md` | 정보창 정지, 밸런스와 원정 이어하기 작업 계획 및 검증 기록입니다. |
 | `output/pdf/심연_강하_게임_기획서.pdf` | Markdown 기획서를 바탕으로 생성한 공유용 PDF입니다. |
-| `tmp/index.before-port-2026-11-24.html` | 2026년 11월 24일 포팅 전 로컬 백업이며 실제 게임 실행에는 사용하지 않습니다. |
 
 ## 테스트
 
@@ -160,6 +159,7 @@ node --test --test-concurrency=1 tests/*.test.cjs
 | `tests/run-save.test.cjs` | 원정 저장·복원, 보따리 구매 상태와 예전 상점 창 저장 이어하기, 승리 상태, 손상 데이터와 저장 실패를 검사합니다. |
 | `tests/ammo-types.test.cjs` | 총별 전용 탄약 소비, 탄약 종류별 줍기·최대치, 가진 총에 맞춘 드랍·무기 획득·탄약 꾸러미, 예전 공용 탄환 저장 변환을 검사합니다. |
 | `tests/monster-toughness.test.cjs` | 몬스터·보스의 체력 ×1.25, 공격력 ×1.15 보정과 폭발통 제외, 층 비례 증가와의 결합을 검사합니다. |
+| `tests/pause-menu.test.cjs` | 일시정지 메뉴에 따로 있던 타이틀 복귀 버튼이 빠졌는지, 자동 저장이 실패하면 막힌 검사 항목을 안내하는지 검사합니다. |
 | `tests/mouse-spike.test.cjs` | 포인터 잠금 중 한 번씩 튀는 큰 마우스 이동값을 버리고, 빠른 휙 돌리기는 그대로 반영하며, 원시 입력으로 잠그는지 검사합니다. |
 | `tests/aim-pitch.test.cjs` | 수평 사격이 모든 몬스터에 맞는지, 위아래 시선에 따라 탄도·피격 높이·화염구가 조준선을 따라가는지 검사합니다. |
 | `tests/shop-goods.test.cjs` | 보따리 4칸 구성과 배치, 가격표·구매 안내, 영약 효과와 종료, 두루마리·부적·반지·영혼 결정 효과와 판매 제한, 저장·이어하기를 검사합니다. |
@@ -201,7 +201,7 @@ node --test --test-concurrency=1 tests/*.test.cjs
 
 ## 미리보기
 
-`previews/`는 개발 중 화면과 그래픽을 비교한 산출물입니다. 게임을 실행하는 데는 필요하지 않습니다. 파일명에 `before`가 있는 것은 변경 전 비교 자료이고, GIF는 움직임을 살펴보는 자료입니다.
+`previews/`는 개발 중 화면과 그래픽을 비교한 산출물입니다. 게임을 실행하는 데는 필요하지 않습니다. GIF는 움직임을 살펴보는 자료입니다.
 
 | 파일 | 역할 |
 | --- | --- |
@@ -211,20 +211,16 @@ node --test --test-concurrency=1 tests/*.test.cjs
 | `boss.png` | 보스 화면 미리보기입니다. |
 | `combat-cues.png` | 공격 예고 등 전투 장면의 미리보기입니다. |
 | `dungeon-after.png`, `dungeon-materials.png`, `dungeon-themes.png` | 변경된 던전 화면, 재질과 층별 테마 미리보기입니다. |
-| `graphics-before.png`, `graphics-after.png` | 그래픽 변경 전후 비교 자료입니다. |
+| `graphics-after.png` | 그래픽 변경 후 모습입니다. |
 | `gun-details.png` | 총기 세부 그래픽 미리보기입니다. |
 | `levelup-preview.html`, `shop-preview.html` | 레벨업 화면과 상인 보따리 앞 장면을 독립적으로 살펴보는 HTML입니다. |
 | `map-key-m.png` | M 키로 여는 지도 화면 미리보기입니다. |
-| `monster-details.png`, `monster-details.gif`, `monsters-before.png` | 몬스터 세부 모습과 움직임, 변경 전 비교 자료입니다. |
-| `relic-weapons-before.png`, `relic-weapons-before-detail.png` | 유물 무기의 변경 전 전체·상세 비교 자료입니다. |
+| `monster-details.png`, `monster-details.gif` | 몬스터 세부 모습과 움직임입니다. |
 | `relic-weapons-detailed.png`, `relic-weapons-detailed.gif`, `relic-weapons-detailed-detail.png` | 개선된 유물 무기의 전체·동작·상세 미리보기입니다. |
 | `resumed-run.png` | 저장 후 이어서 불러온 원정 화면입니다. |
-| `shop-art.png` | 상점의 상품 그림 미리보기입니다. |
-| `sword-before.png`, `sword-before-detail.png` | 검의 변경 전 전체·상세 비교 자료입니다. |
 | `sword-detailed.png`, `sword-detailed.gif`, `sword-detailed-detail.png` | 개선된 검의 전체·동작·상세 미리보기입니다. |
 | `upgrade-sigils.png` | 강화 선택 문양 미리보기입니다. |
 | `weapon-centered.png`, `weapon-centered.gif` | 중앙에 놓인 무기의 자세와 동작 미리보기입니다. |
 | `weapon-detailed.png`, `weapon-detailed.gif` | 무기의 상세 그래픽과 동작 미리보기입니다. |
-| `weapon-motion-before.png`, `weapon-motion-before.gif` | 무기 동작 변경 전 비교 자료입니다. |
 | `weapon-motion.png`, `weapon-motion.gif` | 무기 동작의 현재 미리보기입니다. |
 | `weapons.png` | 무기별 화면 미리보기입니다. |

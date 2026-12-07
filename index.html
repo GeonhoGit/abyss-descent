@@ -51,23 +51,6 @@
   .pause-ability p{margin:6px 0 0;font-size:12px;line-height:1.65;color:#aebcaf;overflow-wrap:anywhere}
   .ability-empty{grid-column:1/-1;margin:0;padding:35px 18px;border:1px solid var(--line);color:var(--paper);text-align:center;line-height:1.8;font-size:14px}
   .ability-empty span{display:block;margin-top:8px;font-size:12px;color:var(--muted)}
-  #weapons .weapon-panel{width:min(960px,100%);padding:28px;text-align:left}
-  .weapon-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);padding-bottom:16px}
-  .weapon-heading h2{margin:0 0 5px}.weapon-heading .eyebrow{margin-bottom:5px}
-  .weapon-heading p{margin:0;font-size:12px;color:var(--muted);line-height:1.7}
-  .weapon-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
-  .weapon-card{display:flex;flex-direction:column;align-items:center;min-width:0;padding:13px 15px 16px;min-height:210px;text-align:center;background:linear-gradient(145deg,#25342d,#101c1b);border-color:#b59b6740}
-  .weapon-card.current{border-color:#d3b674;box-shadow:inset 0 0 0 2px #b59b6730;background:linear-gradient(145deg,#413c29,#16231f)}
-  .weapon-card:disabled{opacity:1;color:#819087;background:#101c1c;border-color:#7b897329}
-  .weapon-card:disabled .shop-item-art{opacity:.3;filter:grayscale(1)}
-  .weapon-card .shop-item-art{width:90px;height:90px;flex:none;margin:1px 0 5px}
-  .weapon-card strong{font-size:17px;line-height:1.5;color:inherit}
-  .weapon-state{align-self:flex-end;font-size:11px;line-height:1.5;color:var(--mist)}
-  .weapon-card.current .weapon-state{color:#e1c58b}.weapon-card:disabled .weapon-state{color:#8b988c}
-  .weapon-resource{font-size:12px;line-height:1.6;margin-top:6px;color:#b5c4b7}
-  .weapon-resource.empty{color:#e2a280}.weapon-card:disabled .weapon-resource{color:#819087}
-  .weapon-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;font-size:12px;color:var(--muted);line-height:1.7}
-  .weapon-footer button{min-width:190px}
   .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   #weapons.wheel-ov{justify-content:center;background:radial-gradient(circle at 50% 46%,rgba(4,11,13,.38) 0,rgba(4,11,13,.86) 64%);padding:16px}
   .weapon-wheel{--size:min(470px,70vh);--hub:calc(var(--size)*.19);position:relative;width:var(--size);height:var(--size);margin:0 auto;flex:none}
@@ -96,8 +79,8 @@
   .wheel-center strong{font-family:var(--serif);font-size:20px;line-height:1.3;color:#f0e6d1}
   .wheel-center span{font-size:11px;line-height:1.4;color:var(--muted)}
   .wheel-pointer{position:absolute;left:50%;top:50%;width:14px;height:11px;margin:-5.5px 0 0 -7px;background:var(--ember);clip-path:polygon(50% 0,100% 100%,0 100%);opacity:0}
-  @media(max-width:760px){.pause-layout{grid-template-columns:1fr;gap:25px}.pause-abilities{padding:22px 0 0;border-left:0;border-top:1px solid var(--line)}.pause-actions .col{display:grid;grid-template-columns:1fr 1fr}.pause-ability-list{max-height:48vh}.weapon-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.weapon-footer{flex-wrap:wrap}.weapon-footer button{width:100%}}
-  @media(max-width:430px){#pause .pause-panel,#weapons .weapon-panel{padding:23px 16px}.pause-ability-list{grid-template-columns:1fr}.pause-actions button{font-size:12px;padding:12px 8px}.weapon-card{padding:10px 8px;min-height:190px}.weapon-card strong{font-size:14px}.weapon-heading{align-items:flex-start}.weapon-heading .eyebrow{font-size:8px;letter-spacing:.2em}}
+  @media(max-width:760px){.pause-layout{grid-template-columns:1fr;gap:25px}.pause-abilities{padding:22px 0 0;border-left:0;border-top:1px solid var(--line)}.pause-actions .col{display:grid;grid-template-columns:1fr 1fr}.pause-ability-list{max-height:48vh}}
+  @media(max-width:430px){#pause .pause-panel{padding:23px 16px}.pause-ability-list{grid-template-columns:1fr}.pause-actions button{font-size:12px;padding:12px 8px}}
   #title{align-items:stretch;text-align:left;padding:clamp(28px,4.5vh,60px) clamp(24px,6.5vw,110px);background:linear-gradient(90deg,rgba(5,13,15,.97),rgba(7,17,19,.86) 35%,rgba(6,15,17,.28) 75%),linear-gradient(0deg,rgba(4,10,11,.84),transparent 45%)}
   #title:before{content:'';position:fixed;inset:18px;pointer-events:none;border:1px solid #b59b672b;z-index:-1}
   .title-layout{position:relative;display:grid;grid-template-columns:minmax(0,610px) 1fr;gap:64px;flex:none;width:100%;max-width:1400px;margin:auto}
@@ -211,8 +194,6 @@
   #bindingStatus{display:block;min-height:1.5em;margin:5px 0;color:#e6bd80;font-size:13px}
   #settings .settings-help{margin:8px 0 0}
   @media(max-width:630px){#bindingList{grid-template-columns:1fr}#settings .set{gap:12px 8px}.settings-switch button{flex:1}#settings .binding-key{min-width:58px}}
-  .menu-footer{margin-top:22px}
-  .menu-footer.col{margin-top:20px}
   #over h2{color:#d0a68e}#win h2{color:#d8bc80}
   #records .menu-panel{width:min(800px,100%);text-align:left}
   .record-heading{display:flex;justify-content:space-between;align-items:center;gap:14px;border-bottom:1px solid var(--line);padding-bottom:14px}
@@ -352,10 +333,9 @@
     <button id="resumeBtn" class="primary">계속하기</button>
     <button id="pauseRecords">원정 기록</button>
     <button id="pSetBtn">설정</button>
-    <button id="saveQuitBtn">타이틀로 돌아가기</button>
     <button id="quitBtn">포기하고 타이틀로</button>
   </div>
-  <div class="small" style="margin-top:10px">타이틀로 돌아가면 현재 원정을 이어갈 수 있습니다. 포기하면 영혼을 정산하고 원정을 끝냅니다.</div>
+  <div class="small" style="margin-top:10px">진행 중인 원정은 자동 저장되어 다음에 타이틀의 이어하기로 계속할 수 있습니다. 포기하면 영혼을 정산하고 원정을 끝냅니다.</div>
   <div class="small" id="saveStatus" role="status"></div>
   </section>
   <section class="pause-abilities" aria-labelledby="pauseAbilitiesTitle">
@@ -2074,7 +2054,6 @@ const keys={};let mouseL=false,mouseRReq=false,dashReq=false,eReq=false,shockReq
 let infoView=null,infoUnlockPending=false,weaponCursor=0;
 let lastEmptyWeapon=-1;
 const needXp=()=>20+(p.lv-1)*14;
-const hasBulletGun=()=>ownedAmmo().length>0;
 const hasAnyGun=()=>p.has[1]||p.has[2]||p.has[3]||p.has[4]||p.has[5];
 const LEGACY_WEAPONS=6;
 let hazards=[],achT=0,growlT=0,hbT=0,ambT=5;
@@ -3438,10 +3417,6 @@ function gauntlet(g,x,y,rx,ry){
   P(g,[-14,12,10,11,11,14,-12,17],'#aa8c57');
   R(g,-8,15,3,2,'#d2c6ab');R(g,5,13,2,2,'#d2c6ab');g.restore();
 }
-function metalEtch(g,x,y,h){
-  R(g,x,y,1,h,'#a6aaa0');R(g,x+2,y+2,1,Math.max(1,h-5),'#3b4846');
-  R(g,x-2,y+5,5,1,'#b59b67');R(g,x-2,y+h-6,5,1,'#796544');
-}
 // Static material faces are baked once; animation transforms the cached image.
 const gunSurfaces=new Map();
 const gunMaterials={
@@ -4484,8 +4459,10 @@ function saveRun(){
   try{
     const data=validateRun(captureRun());if(!writeRecord(RUN_SAVE_KEY,JSON.stringify(data)))throw Error();
     runSaveFailed=false;runSaveT=0;$('saveStatus').textContent='현재 원정을 쿠키에 자동 저장했습니다.';return true;
-  }catch{
-    $('saveStatus').textContent=fileGame?fileHint:'원정을 저장하지 못했습니다. 브라우저의 쿠키 허용 여부와 남은 저장 공간을 확인하세요.';
+  }catch(err){
+    // 데이터 검사에서 걸렸으면 그 항목을, 쿠키 쓰기에서 막혔으면 쿠키 안내를 보여 준다.
+    const why=err&&err.message?'원정 데이터 검사('+err.message+')에서 막혀 저장하지 못했습니다.':'원정을 저장하지 못했습니다. 브라우저의 쿠키 허용 여부와 남은 저장 공간을 확인하세요.';
+    $('saveStatus').textContent=fileGame?fileHint:why;
     if(!runSaveFailed)msg(fileGame?'파일 임시 플레이 · 자동 저장 꺼짐':'자동 저장 실패 · 쿠키 설정을 확인하세요');
     runSaveFailed=true;return false;
   }
@@ -4551,15 +4528,10 @@ function resumeRun(){
   if(state==='play')lock();else{unlock();if(state==='upgrade')renderUpg();else renderWinStats();}
   msg('저장된 원정을 이어갑니다.');return true;
 }
-function suspendRun(){
-  if(!saveRun())return false;
-  unlock();state='title';panel=null;p=newPlayer();p.ended=true;floorN=1;genLevel();showBest();return true;
-}
 window.addEventListener('pagehide',saveRun);
 window.addEventListener('blur',()=>saveRun());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveRun();});
 $('continueBtn').addEventListener('click',resumeRun);
-$('saveQuitBtn').addEventListener('click',suspendRun);
 
 /* ---------- 흐름 ---------- */
 // 원시 입력(unadjustedMovement)으로 잠가 OS 마우스 가속과 크롬의 튀는 이동값을 피한다. 지원하지 않으면 일반 잠금으로 돌아간다.
