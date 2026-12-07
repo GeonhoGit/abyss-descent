@@ -51,7 +51,7 @@ game.run(`
     map[y*MS+x]=3;addLight(cx,cy,325,7);
   }
   p.x=20.35;p.y=23.5;p.a=-1.86;p.pitch=0;p.hp=100;p.gold=74;p.xp=13;p.time=3;
-  p.has=[true,true,true,true,true,true];p.ammo={b:64,s:12};p.w=1;
+  p.has=[true,true,true,true,true,true];p.ammo={b:64,s:12,m:120,c:12};p.w=1;
   enemies=[];items=[];shots=[];pshots=[];fxs=[];parts=[];dnums=[];msgs=[];
   portal={x:20.5,y:16.5,cx:20,cy:16,open:false};boss=null;bossFloor=false;needK=6;killsF=3;
   spawnEnemy('skel',20.6,19.7).awake=true;

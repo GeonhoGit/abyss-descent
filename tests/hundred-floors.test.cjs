@@ -26,7 +26,7 @@ test('bosses: shadows of the lord along the way, the abyss lord himself only on 
   const game=loadGame();
   const bossAt=f=>{at(game,f);return game.run('boss.type');};
   assert.equal(bossAt(5),'kslime');assert.equal(bossAt(10),'lich');
-  assert.equal(bossAt(15),'shade');assert.equal(bossAt(45),'shade');
+  assert.equal(bossAt(15),'warden');assert.equal(bossAt(20),'shade');assert.equal(bossAt(95),'shade');
   assert.equal(bossAt(100),'lord');
   assert.equal(game.run('ET[boss.type].name'),'심연의 군주');
 });

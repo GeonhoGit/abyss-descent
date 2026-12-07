@@ -9,7 +9,7 @@ function arena(){
   game.run(`
     p=newPlayer();state='play';locked=true;panel=null;infoView=null;
     p.x=10.5;p.y=10.5;p.a=0;p.hp=72;p.mana=42;p.time=3;
-    p.has=[true,true,true,true,true,true];p.w=1;p.ammo={b:80,s:12};
+    p.has=[true,true,true,true,true,true];p.w=1;p.ammo={b:80,s:12,m:0,c:0};
     p.cd=.6;p.dashCd=.8;p.shockCd=2;p.m.shock=1;p.m.regen=2;
     floorN=1;map.fill(1);seen.fill(0);light.fill(150);
     for(let y=5;y<25;y++)for(let x=5;x<25;x++)map[y*MS+x]=0;

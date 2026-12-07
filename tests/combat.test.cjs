@@ -48,8 +48,8 @@ test('벽 뒤의 적은 폭발에 피해를 받지 않고 보이는 적은 피�
   assert.equal(game.run('los(10.5,10.5,hiddenTarget.x,hiddenTarget.y)'), false);
   assert.equal(game.run('los(10.5,10.5,visibleTarget.x,visibleTarget.y)'), true);
   game.run("explode(10.5,10.5,2,55,'player')");
-  assert.equal(game.run('hiddenTarget.hp'), 200);
-  assert.equal(game.run('visibleTarget.hp'), 145);
+  assert.equal(game.run('hiddenTarget.hp'), game.run('hiddenTarget.maxhp'));
+  assert.equal(game.run('visibleTarget.hp'), game.run('visibleTarget.maxhp')-55);
 });
 
 test('정상 탄환은 실제 update에서 플레이어에게 피해를 준다', () => {
@@ -72,6 +72,6 @@ test('벽에 붙어 지팡이를 발사해도 불덩이가 벽 안에서 생성�
   `);
   assert.equal(game.run('solid(pshots[0].x,pshots[0].y)'), false);
   game.run('update(.05)');
-  assert.equal(game.run('targetBehindWall.hp'), 200);
+  assert.equal(game.run('targetBehindWall.hp'), game.run('targetBehindWall.maxhp'));
   assert.equal(game.run('pshots.length'), 0);
 });

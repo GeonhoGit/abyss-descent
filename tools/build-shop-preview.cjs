@@ -1,6 +1,6 @@
 'use strict';
 
-// Starts the actual game at the merchant without reading or writing real progress.
+// Starts the actual game in front of the merchant's rug without reading or writing real progress.
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -19,19 +19,19 @@ const preview = source
   .replace(bootstrap, bootstrap + `
 p.gold=80;p.hp=p.maxhp;p.time=3;p.ended=false;floorN=2;
 p.w=1;p.has=WEP.map(weapon=>weapon.id!=='staff');p.ammo.b=64;p.at=9;
-openShop();
+for(let k=0;k<60&&!merchantItem();k++)genLevel();
 {
-  const u=UPG.find(u=>u.id==='crit');
-  shopStock[shopStock.length-1]={kind:'tome',art:u.id,n:'비전서: '+u.n,d:u.d,cost:70+floorN*8,f:()=>{u.f();p.ups[u.id]=(p.ups[u.id]||0)+1;}};
+  // Stand just south of the merchant's rug, looking at the four wares.
+  const m=merchantItem();p.x=m.rx;p.y=m.ry+1.35;p.a=-Math.PI/2;
+  for(const e of enemies)e.awake=false;
 }
-renderShop();show('title',false);show('shop',true);draw();`);
+state='play';show('title',false);draw();`);
 const game = loadGame({ source: preview, savedData: { souls: 987, meta: { vigor: 5 } } });
-assert.equal(game.run('state'), 'shop');
-assert.equal(game.element('shop').classList.contains('hidden'), false);
+assert.equal(game.run('state'), 'play');
 assert.equal(game.element('title').classList.contains('hidden'), true);
 assert.equal(game.run('p.maxhp'), 100);
-assert.equal(game.run('JSON.stringify(shopStock.map(it=>it.cost))'), '[30,25,120,86]');
-assert.equal(game.run('shopStock[2].art'), 'staff');
+assert.equal(game.run('shopStock.length'), 4);
+assert.equal(game.run('Math.hypot(p.x-merchantItem().rx,p.y-merchantItem().ry)<1.5'), true);
 const stored = [...game.storage.entries()];
 game.run('save.souls=1;persist();frame(16);');
 assert.deepEqual([...game.storage.entries()], stored);
@@ -39,4 +39,4 @@ assert.equal(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), source);
 const output = path.join(root, 'previews', 'shop-preview.html');
 fs.mkdirSync(path.dirname(output), { recursive: true });
 fs.writeFileSync(output, preview, 'utf8');
-console.log(`PASS: merchant opens with actual stock/prices, isolated progress, no writes; saved ${output}`);
+console.log(`PASS: player stands at the merchant's rug with actual stock/prices, isolated progress, no writes; saved ${output}`);

@@ -1,14 +1,19 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadGame } = require('./game-harness.cjs');
+const { setupRug, aimAt, interact } = require('./rug-helper.cjs');
 
-test('holding E does not close the shop on a repeated keydown', () => {
+test('holding E buys the item in view only once', () => {
   const game = loadGame();
-  game.run("state='shop';");
-  game.dispatch('document', 'keydown', { code: 'KeyE', repeat: true });
-  assert.equal(game.run('state'), 'shop');
-
-  game.dispatch('document', 'keydown', { code: 'KeyE', repeat: false });
+  game.run("startGame();p.gold=500;");
+  setupRug(game, [{ kind: 'heal', art: 'heal', cost: 30 }]);
+  aimAt(game, 0);
+  game.dispatch('document', 'keydown', { code: 'KeyE', repeat: true });game.run('update(1/60)');
+  assert.equal(game.run('p.gold'), 500, 'a key repeat does not buy');
+  interact(game);
+  assert.equal(game.run('p.gold'), 470);
+  interact(game);
+  assert.equal(game.run('p.gold'), 470, 'the sold item is gone from the rug');
   assert.equal(game.run('state'), 'play');
 });
 

@@ -1,6 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const {loadGame}=require('./game-harness.cjs');
+const {setupRug,aimAt,interact}=require('./rug-helper.cjs');
 
 function controls(game){
   game.element('setBtn').click();
@@ -45,9 +46,10 @@ test('rebinding through settings persists and routes movement, menus, shop and c
   assert.equal(game.run('dashReq||shockReq||eReq'),false);
   key(game,'KeyZ');key(game,'KeyT');key(game,'KeyG');
   assert.equal(game.run('dashReq&&shockReq&&eReq'),true);
-  game.run("state='shop';unlock()");
-  key(game,'KeyE');assert.equal(game.run('state'),'shop');
-  key(game,'KeyG');assert.equal(game.run('state'),'play');
+  game.run('eReq=false;p.gold=200;');
+  setupRug(game,[{kind:'heal',art:'heal',cost:30}]);aimAt(game,0);
+  interact(game,'KeyE');assert.equal(game.run('p.gold'),200,'the old interact key no longer buys');
+  interact(game,'KeyG');assert.equal(game.run('p.gold'),170,'the rebound interact key buys from the rug');
 });
 
 test('collisions, reserved keys, Escape cancellation and restoring defaults keep keyboard navigation usable',()=>{

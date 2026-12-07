@@ -93,11 +93,8 @@ test('arrow keys step through owned weapons and Space or Enter equips without da
   tabDown(game);
   game.dispatch('document','keydown',{code:'ArrowRight'});game.dispatch('document','keydown',{code:'Enter'});
   assert.equal(game.run('p.w'),5);
-  tabDown(game);
-  game.element('weaponCloseBtn').focus();
-  game.dispatch('document','keydown',{code:'Space'});
-  assert.equal(game.run('infoView'),null,'Space also activates the close button');
-  assert.equal(game.run('p.w'),5);
+  const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','index.html'),'utf8');
+  assert.ok(!html.includes('weaponCloseBtn')&&!html.includes('wheel-hint'),'the wheel has no close button or hint line under it');
 });
 
 test('wheel items are buttons that equip owned weapons when the pointer is free, and choosing the temporary sword cancels its return',()=>{

@@ -7,7 +7,7 @@ const { loadGame } = require('./game-harness.cjs');
 function gunGame(weapon = 1) {
   const game = loadGame();
   game.run(`
-    p=newPlayer();p.x=20;p.y=20;p.w=${weapon};p.has.fill(true);p.ammo={b:240,s:60};
+    p=newPlayer();p.x=20;p.y=20;p.w=${weapon};p.has.fill(true);p.ammo={b:240,s:60,m:300,c:30};
     state='play';map.fill(0);enemies=[];items=[];shots=[];pshots=[];
     portal={x:35,y:35,cx:35,cy:35,open:false};
     function viewTransform(){
@@ -72,7 +72,7 @@ test('fast automatic fire remains bounded and settles back to its original pose'
   game.run('mouseL=false;for(let i=0;i<120;i++)update(1/60);p.time=0;');
   const settled = game.run('viewTransform()');
   assert.ok(Math.hypot(settled.position[0] - held.position[0], settled.position[1] - held.position[1]) < .2);
-  assert.equal(game.run('p.ammo.b<240'), true);
+  assert.equal(game.run('p.ammo.m<300'), true, 'the SMG spends its own magazine');
 });
 
 test('firearms rest on the center aiming axis without a sideways cant', () => {

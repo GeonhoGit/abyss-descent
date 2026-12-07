@@ -44,7 +44,7 @@ function reset() {
     map.fill(1);seen.fill(0);light.fill(112);
     for(let y=2;y<MS-2;y++)for(let x=2;x<MS-2;x++)map[y*MS+x]=0;
     p.x=16.5;p.y=16.5;p.a=0;p.time=3;p.w=0;
-    p.has=[true,true,true,true,true,true];p.ammo={b:999,s:999};
+    p.has=[true,true,true,true,true,true];p.ammo={b:999,s:999,m:999,c:999};
     enemies=[];items=[];shots=[];pshots=[];fxs=[];parts=[];dnums=[];msgs=[];
     portal={x:3.5,y:3.5,cx:3,cy:3,open:false};
     boss=null;bossFloor=false;needK=6;killsF=0;
