@@ -1,6 +1,6 @@
 'use strict';
 
-// 21층부터 지역마다 등장하는 몬스터 8종의 등장 층과 행동을 검사한다.
+// 초반부터 거의 한 층에 한 종씩 등장하는 몬스터 8종의 등장 층과 행동을 검사한다.
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {loadGame}=require('./game-harness.cjs');
@@ -19,17 +19,27 @@ function arena(){
 }
 const step=(game,dt=.05,n=1)=>{for(let i=0;i<n;i++)game.run(`p.xp=0;update(${dt});`);};
 
-test('each new monster has data and two animation frames, and appears only from floor 21 in its region',()=>{
+test('each new monster has data and two frames, debuts almost one per floor early on, and floods its debut floor',()=>{
   const game=loadGame();
   for(const t of NEW){
     assert.equal(game.run(`!!ET['${t}']&&SPF['${t}'].length===2&&SPF['${t}'][0].size>0`),true,t);
     assert.match(game.run(`ET['${t}'].name`),/^[가-힣 ]+$/);
   }
-  for(let f=1;f<=20;f++)assert.equal(game.run(`poolFor(${f}).some(t=>${JSON.stringify(NEW)}.includes(t))`),false,'floor '+f+' keeps its original monsters');
   const first={};
-  for(let f=21;f<=100;f++)for(const t of NEW)if(first[t]===undefined&&game.run(`poolFor(${f}).includes('${t}')`))first[t]=f;
-  assert.deepEqual(first,{golem:21,eye:31,wraith:41,magma:51,drowned:61,boneknight:71,necro:71,stalker:81});
+  for(let f=1;f<=30;f++)for(const t of NEW)if(first[t]===undefined&&game.run(`poolFor(${f}).includes('${t}')`))first[t]=f;
+  assert.deepEqual(first,{golem:4,eye:6,wraith:7,magma:8,drowned:9,boneknight:11,necro:12,stalker:13});
+  const share=(f,t)=>game.run(`(()=>{const p=poolFor(${f});return p.filter(x=>x==='${t}').length/p.length;})()`);
+  assert.ok(share(6,'eye')>.2,'a debut floor is crowded with the newcomer');
+  assert.ok(share(6,'eye')>share(14,'eye')*2,'later floors mix it back in normally');
+  assert.deepEqual(JSON.parse(game.run('JSON.stringify(newFoesAt(6))')),['ghost','eye']);
+  assert.deepEqual(JSON.parse(game.run('JSON.stringify(newFoesAt(15))')),[]);
   assert.ok(game.run(`poolFor(45).filter(t=>t==='wraith').length`)>game.run(`poolFor(95).filter(t=>t==='wraith').length`),'a region favours its own monster');
+});
+
+test('reaching a debut floor announces the new monster',()=>{
+  const game=loadGame();
+  const words=JSON.parse(game.run(`(()=>{startGame();state='play';floorN=5;msgs=[];Math.random=(()=>{let s=3;return()=>(s=(s*16807)%2147483647)/2147483647;})();nextFloor();return JSON.stringify(msgs.map(m=>m.t));})()`));
+  assert.ok(words.some(w=>/새로운 적 출현 — .*심연의 눈/.test(w)),JSON.stringify(words));
 });
 
 test('stone golems and bone knights telegraph a charge before rushing in',()=>{

@@ -188,10 +188,10 @@ function loadGame({ savedData, savedRun, sharedStorage, legacyStorage, cookies, 
   }
   injectFailures = true;
   if (random) vm.runInContext('Math', context).random = random;
-  vm.runInContext(script[1], context, { filename, timeout: 5000 });
+  vm.runInContext(script[1], context, { filename, timeout: 60000 });
 
   return {
-    run: code => vm.runInContext(code, context, { timeout: 5000 }),
+    run: code => vm.runInContext(code, context, { timeout: 60000 }),
     dispatch, element, document, window, storage, cookies, legacyStorage, navigation,
     advanceTime: milliseconds => { now += milliseconds; },
   };

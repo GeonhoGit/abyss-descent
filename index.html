@@ -32,7 +32,10 @@
   .col{display:flex;flex-direction:column;align-items:center;gap:9px;margin-top:20px}
   .col button{width:min(340px,100%)}
   .small{font-size:13px;line-height:1.7;color:var(--muted)}
-  #runSaveLine{white-space:pre-line}
+  #runSaveLine{white-space:pre-line;font-size:13px}
+  #confirmBox{z-index:20;justify-content:center;background:rgba(4,11,13,.72)}
+  .confirm-panel{width:min(460px,100%);text-align:center}#confirmText{margin:0 0 22px;font-size:17px;line-height:1.7;color:var(--paper);word-break:keep-all}
+  .confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}.confirm-actions button{min-width:0;font-size:15px;padding:12px}
   .small b{color:var(--paper);font-weight:500}
   .souls{color:var(--mist);font-weight:bold;font-variant-numeric:tabular-nums}
   #pause .pause-panel{width:min(1080px,100%);text-align:left}
@@ -89,24 +92,16 @@
   .title-seal:before{content:'◇';font-family:Georgia,serif;font-size:25px;line-height:1}
   .title-seal:after{content:'';width:70px;height:1px;background:linear-gradient(90deg,var(--brass),transparent)}
   .sub{font-family:Georgia,serif;font-size:12px;letter-spacing:.48em;color:var(--brass);margin:0 0 18px;padding-left:3px}
-  .title-copy{margin:0 0 24px;color:#aeb8ab;font-family:var(--serif);font-size:15px;line-height:1.8;letter-spacing:.045em}
-  .title-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:370px}
-  .title-actions button{min-width:0;padding:11px 18px;font-size:14px}
-  .title-actions .primary{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;min-height:54px;font-size:16px;text-align:left;letter-spacing:.05em}
+  .title-copy{margin:0 0 26px;color:#c2cabd;font-family:var(--serif);font-size:19px;line-height:1.8;letter-spacing:.045em}
+  .title-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:440px}
+  .title-actions button{min-width:0;padding:13px 18px;font-size:16px}
+  .title-actions .primary{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;min-height:60px;font-size:19px;text-align:left;letter-spacing:.05em}
   .button-arrow{color:var(--ember);font-size:20px;font-weight:400}
-  #bestLine{min-height:22px;margin-top:12px;font-size:11px;color:#9ba99e;font-variant-numeric:tabular-nums}
-  .help{max-width:610px;margin-top:25px;font-size:12px;line-height:1.85;color:var(--muted);border-top:1px solid var(--line)}
-  .help summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;cursor:pointer;list-style:none;color:var(--paper);font-size:12px;letter-spacing:.06em}
-  .help summary::-webkit-details-marker{display:none}
-  .help summary:after{content:'+';font-size:18px;font-family:Georgia,serif;color:var(--brass)}
-  .help[open] summary:after{content:'−'}
-  .guide-label{color:var(--brass);font-size:9px;letter-spacing:.2em;margin-left:12px}
-  .controls{display:grid;grid-template-columns:1fr 1fr;gap:5px 20px;margin-bottom:14px}
-  .control-line{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-  .control-line>span:first-child{color:var(--paper)}
+  #bestLine{min-height:22px;margin-top:14px;font-size:14px;color:#aab5ab;font-variant-numeric:tabular-nums}
+  .help{max-width:640px;margin-top:26px;padding-top:18px;font-size:15px;line-height:1.9;color:#c2cabd;border-top:1px solid var(--line)}
+  .help kbd{font-size:13px;padding:1px 7px;margin-right:2px}
+  .controls{display:grid;grid-template-columns:1fr 1fr;gap:8px 24px}
   kbd{display:inline-block;background:#142225;border:1px solid #b59b6738;border-bottom-color:#b59b6760;border-radius:1px;padding:0 5px;font-family:inherit;font-size:10px;line-height:1.65;color:#c4cabd;white-space:nowrap}
-  .survival{margin:0;padding-top:12px;border-top:1px solid #b59b671a;font-size:11px;line-height:1.85;max-width:580px}
-  .survival b{color:#c6cbbd;font-weight:500}
   .depth-mark{align-self:end;justify-self:end;margin-bottom:18px;text-align:right;color:var(--paper)}
   .depth-mark .roman{display:block;font-family:Georgia,serif;font-size:64px;line-height:1;letter-spacing:.08em;color:#b59b675c}
   .depth-mark .depth-rule{display:block;height:1px;width:100px;margin:18px 0 15px auto;background:linear-gradient(90deg,transparent,#b59b6770)}
@@ -208,8 +203,8 @@
   .run-record .small{margin:0 16px 15px}
   @media(min-width:1600px){.title-layout{grid-template-columns:minmax(0,680px) 1fr}.title-copy{margin-bottom:30px}.title-actions{max-width:410px}.help{margin-top:30px}}
   @media(max-width:900px){.title-layout{grid-template-columns:minmax(0,610px);gap:0}.depth-mark{display:none}#title{padding:36px 36px;background:linear-gradient(90deg,rgba(5,13,15,.94),rgba(7,17,19,.72) 68%,rgba(6,15,17,.42))}h1{font-size:76px}}
-  @media(max-width:600px){.ov{padding:24px 16px}.menu-panel{padding:28px 18px 23px}#title{padding:30px 25px}#title:before{inset:10px}.title-seal{font-size:9px;letter-spacing:.15em}h1{font-size:clamp(47px,12vw,70px);margin-top:16px}.sub{font-size:10px;letter-spacing:.38em}.title-copy{font-size:13px;margin-bottom:22px}.title-actions{max-width:none}.controls{grid-template-columns:1fr;gap:7px}.help{margin-top:20px}.survival{font-size:11px}.guide-label{font-size:8px}.set{grid-template-columns:85px minmax(0,1fr) 35px;gap:24px 10px;font-size:12px}.row{gap:10px;padding:12px}.row .t{font-size:13px}.row .s{font-size:11px}.row button.sm{font-size:11px;padding:8px 10px}.cards{gap:10px}.card{max-width:none;min-height:165px;flex-basis:100%}.card .k{margin-bottom:10px}.card .n{font-size:20px}.card .l{margin-top:12px}.col button{min-width:0;font-size:14px}.menu-panel>button{min-width:0;max-width:100%}}
-  @media(max-height:760px) and (min-width:901px){#title{padding-top:30px;padding-bottom:30px}h1{font-size:76px;margin-top:12px;margin-bottom:8px}.sub{margin-bottom:14px}.title-copy{margin-bottom:18px}.help{margin-top:16px}.help summary{padding:9px 0}.controls{margin-bottom:10px;gap:3px 20px}.survival{padding-top:9px;line-height:1.7}.title-actions .primary{min-height:49px}}
+  @media(max-width:600px){.ov{padding:24px 16px}.menu-panel{padding:28px 18px 23px}#title{padding:30px 25px}#title:before{inset:10px}.title-seal{font-size:9px;letter-spacing:.15em}h1{font-size:clamp(47px,12vw,70px);margin-top:16px}.sub{font-size:10px;letter-spacing:.38em}.title-copy{font-size:13px;margin-bottom:22px}.title-actions{max-width:none}.controls{grid-template-columns:1fr;gap:7px}.help{margin-top:20px}.set{grid-template-columns:85px minmax(0,1fr) 35px;gap:24px 10px;font-size:12px}.row{gap:10px;padding:12px}.row .t{font-size:13px}.row .s{font-size:11px}.row button.sm{font-size:11px;padding:8px 10px}.cards{gap:10px}.card{max-width:none;min-height:165px;flex-basis:100%}.card .k{margin-bottom:10px}.card .n{font-size:20px}.card .l{margin-top:12px}.col button{min-width:0;font-size:14px}.menu-panel>button{min-width:0;max-width:100%}}
+  @media(max-height:760px) and (min-width:901px){#title{padding-top:30px;padding-bottom:30px}h1{font-size:76px;margin-top:12px;margin-bottom:8px}.sub{margin-bottom:14px}.title-copy{margin-bottom:18px}.help{margin-top:16px}.controls{gap:6px 20px}.title-actions .primary{min-height:49px}}
   @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.card:hover{transform:none}}
 </style>
 </head>
@@ -233,23 +228,25 @@
       </div>
       <div class="small" id="bestLine"></div>
       <div class="small" id="runSaveLine" role="status"></div>
-      <details class="help" open>
-        <summary><span>원정자의 기록 <span class="guide-label">CONTROLS &amp; GUIDE</span></span></summary>
+      <div class="help">
         <div class="controls">
-          <div class="control-line"><span><kbd id="hintForward">W</kbd><kbd id="hintLeft">A</kbd><kbd id="hintBack">S</kbd><kbd id="hintRight">D</kbd> 이동</span><span><kbd>마우스</kbd> 시점</span></div>
-          <div class="control-line"><span><kbd>좌클릭</kbd> 공격</span><span><kbd>우클릭</kbd> 빠른 검 베기</span></div>
-          <div class="control-line"><span><kbd id="hintDash">Shift / Space</kbd></span><span>대시 · 무적</span></div>
-          <div class="control-line"><span><kbd id="hintWeapons">Tab</kbd> 누른 채 무기 휠</span><span><kbd>휠</kbd> / <kbd id="hintCycle">Q</kbd> 무기 순환</span></div>
-          <div class="control-line"><span><kbd id="hintInteract">E</kbd> 포탈·상인·제단·샘</span><span><kbd id="hintMap">M</kbd> 전체 지도</span></div>
-          <div class="control-line"><span>무기 선택창·지도</span><span>열면 일시정지, 같은 키로 닫기</span></div>
-          <div class="control-line"><span><kbd id="hintShock">F</kbd> 충격파</span><span>능력 획득 후</span></div>
-          <div class="control-line"><span><kbd>Esc</kbd></span><span>일시정지 · 획득한 능력</span></div>
+          <span><kbd id="hintForward">W</kbd><kbd id="hintLeft">A</kbd><kbd id="hintBack">S</kbd><kbd id="hintRight">D</kbd> 이동 · <kbd>마우스</kbd> 시점</span>
+          <span><kbd>좌클릭</kbd> 공격 · <kbd>우클릭</kbd> 검 베기</span>
+          <span><kbd id="hintDash">Shift / Space</kbd> 대시</span>
+          <span><kbd id="hintWeapons">Tab</kbd> 무기 휠 · <kbd id="hintCycle">Q</kbd> 다음 무기</span>
+          <span><kbd id="hintInteract">E</kbd> 상호작용 · <kbd id="hintShock">F</kbd> 충격파</span>
+          <span><kbd id="hintMap">M</kbd> 지도 · <kbd>Esc</kbd> 일시정지</span>
         </div>
-        <p class="survival">처음에는 <b>검</b> 한 자루뿐입니다. 조용한 <b>3연타 콤보</b>로 적의 마법탄까지 베어내세요.<br><b>총과 지팡이</b>는 상자와 상인에게서 얻습니다. 강하지만 총소리는 주변 적을 깨웁니다.<br>괴물을 잡고 <b>레벨 업</b>하여 능력을 얻거나 강화하세요. 심연은 <b>100층</b>까지 이어집니다. <b>5층마다 보스</b>, 10층마다 새 지역이 나오고, 끝자리 3·8층은 투기장·보물고 같은 <b>컨셉 스테이지</b>입니다. <b>100층의 심연의 군주</b>를 쓰러뜨리면 승리합니다.<br>죽어도 <b>영혼</b>은 남습니다. 영구 강화로 다음 원정을 준비하세요.</p>
-        <p class="small"><b>적의 공격 신호</b>　칼날은 근접 공격, 이중 화살표는 돌진입니다. 부채꼴 탄막은 전방으로, 원형 탄막은 사방으로 퍼집니다.</p>
-      </details>
+      </div>
     </div>
     <aside class="depth-mark" aria-hidden="true"><span class="roman">C</span><span class="depth-rule"></span><p>심연의 끝에서, 군주가 기다린다.</p><small>DESCEND INTO THE UNKNOWN</small></aside>
+  </div>
+</div>
+
+<div id="confirmBox" class="ov hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirmText">
+  <div class="menu-panel confirm-panel">
+    <p id="confirmText"></p>
+    <div class="confirm-actions"><button id="confirmNo">취소</button><button id="confirmYes" class="primary">확인</button></div>
   </div>
 </div>
 
@@ -2192,11 +2189,25 @@ const STAGES={
 };
 let stageId='',stageWave=0;
 // 지역마다 처음 등장하는 층. 한 번 등장한 몬스터는 이후 층에도 섞여 나온다.
-const LATE_MONSTERS=[[21,'golem'],[31,'eye'],[41,'wraith'],[51,'magma'],[61,'drowned'],[71,'boneknight'],[71,'necro'],[81,'stalker']];
+// 초반부터 거의 한 층에 한 종씩 새 몬스터가 등장한다(5·10층은 보스 층). 처음 나오는 층에서는 그 몬스터가 크게 늘어난다.
+const LATE_MONSTERS=[[4,'golem'],[6,'eye'],[7,'wraith'],[8,'magma'],[9,'drowned'],[11,'boneknight'],[12,'necro'],[13,'stalker']];
+const DEBUT_WEIGHT=6;
 const regionOf=f=>REGIONS[((f-1)/10|0)%REGIONS.length];
 function stageOf(f){const d=f%10;if(f%5===0||(d!==3&&d!==8))return '';return regionOf(f).st[d===3?0:1];}
 function floorLabel(){return THEMES[themeI].name+(stageId?' · '+STAGES[stageId].n:'');}
 const aliveFoes=()=>enemies.filter(e=>!e.dead&&!e.prop).length;
+// 이 층에서 처음 등장하는 몬스터(컨셉 스테이지 제한과 무관하게 기본 등장표 기준)
+function newFoesAt(f){
+  if(f<=1)return [];
+  // 보스 층에서는 일반 몬스터가 나오지 않으므로 바로 앞 일반 층과 비교한다.
+  const prev=(f-1)%5===0?f-2:f-1,before=new Set(basePool(prev));return [...new Set(basePool(f))].filter(t=>!before.has(t));
+}
+function basePool(f){
+  const pool=['slime','bat'];
+  if(f>=2)pool.push('skel','archer');if(f>=3)pool.push('mage','bomber');if(f>=4)pool.push('ogre');if(f>=5)pool.push('ghost');
+  for(const [from,t] of LATE_MONSTERS)if(f>=from)pool.push(t);
+  return pool;
+}
 function poolFor(f){
   const pool=['slime','slime','bat'];
   if(f>=2)pool.push('skel','skel','archer');
@@ -2204,7 +2215,7 @@ function poolFor(f){
   if(f>=4)pool.push('ogre','skel');
   if(f>=5)pool.push('ghost','mage');
   if(f>=7)pool.push('ogre','ghost','bomber','archer');
-  for(const [from,t] of LATE_MONSTERS)if(f>=from)pool.push(t);
+  for(const [from,t] of LATE_MONSTERS)if(f>=from){pool.push(t);if(f===from)for(let i=0;i<DEBUT_WEIGHT;i++)pool.push(t);}
   for(const t of regionOf(f).fav)if(pool.includes(t))pool.push(t,t);
   const st=stageOf(f);
   if(st==='horde')return pool.filter(t=>t==='slime'||t==='bat'||t==='skel');
@@ -2386,7 +2397,7 @@ function genLevel(){
   for(let i=0;i<n;i++){const c=freeCell(pick(others));spawnEnemy(pick(pool),c[0],c[1],stageId==='elite'||(stageId!=='horde'&&floorN>=3&&Math.random()<Math.min(.2,.04+floorN*.012)));}
   if(bossFloor){
     const bt=bossType();boss=spawnEnemy(bt,ex.cx+2.5,ex.cy+.5);
-    const loops=Math.floor((Math.ceil(floorN/5)-1)/3);boss.hp=boss.maxhp=ET[bt].hp*(1+.9*loops)*(bt==='lord'?1.3:1);boss.dm=1+.5*loops;
+    const loops=Math.floor((Math.ceil(floorN/5)-1)/3);boss.hp=boss.maxhp=ET[bt].hp*(1+.9*loops)*(bt==='lord'?1.3:1)*ENEMY_HP_MULT;boss.dm=(1+.5*loops)*ENEMY_DMG_MULT;
   }
   totalE=n;killsF=0;needK=Math.ceil(n*.7);
   if(stageId==='arena'){stageWave=1;needK=n;}
@@ -4689,6 +4700,7 @@ function nextFloor(){
   if(floorN%10===1)msg('새로운 지역 — '+THEMES[themeI].name);
   if(stageId)msg(STAGES[stageId].n+': '+STAGES[stageId].d);
   if(bossFloor)msg(floorN%FINAL_FLOOR===0?'심연의 가장 깊은 곳 — 군주가 기다린다':'강대한 기운이 느껴진다…');
+  else{const fresh=newFoesAt(floorN).filter(t=>enemies.some(e=>e.type===t));if(fresh.length)msg('새로운 적 출현 — '+fresh.map(t=>ET[t].name).join(', '));}
   saveRun();
 }
 function enterPortal(){
@@ -5123,6 +5135,7 @@ document.addEventListener('keydown',e=>{
     if(e.code==='Escape'){e.preventDefault();if(!e.repeat)closeSettings();}
     return;
   }
+  if(panel==='confirm'){if(e.code==='Escape'){e.preventDefault();if(!e.repeat)closeConfirm(false);}return;}
   if(panel==='records'&&e.code==='Escape'){
     e.preventDefault();if(!e.repeat)closeRecords();return;
   }
@@ -5167,7 +5180,24 @@ document.addEventListener('keyup',e=>{
   }
   if(e.code===capturedKeyDown){if(panel==='settings')e.preventDefault();capturedKeyDown=null;}
 });
-$('startBtn').addEventListener('click',startGame);
+// 되돌릴 수 없는 선택은 한 번 더 묻는다.
+let confirmAction=null,confirmReturn=null;
+function askConfirm(text,yes,action){
+  confirmAction=action;confirmReturn=panel;panel='confirm';
+  $('confirmText').textContent=text;$('confirmYes').textContent=yes;show('confirmBox',true);$('confirmNo').focus();
+}
+function closeConfirm(run){
+  if(panel!=='confirm')return;
+  show('confirmBox',false);panel=confirmReturn;confirmReturn=null;
+  const a=confirmAction;confirmAction=null;if(run&&a)a();
+}
+$('confirmYes').addEventListener('click',()=>closeConfirm(true));
+$('confirmNo').addEventListener('click',()=>closeConfirm(false));
+function hasSavedRun(){try{return !!readRun();}catch(e){return false;}}
+$('startBtn').addEventListener('click',()=>{
+  if(hasSavedRun())askConfirm('저장된 원정이 있습니다. 새로 시작하면 저장된 원정은 사라집니다.','새로 시작',startGame);
+  else startGame();
+});
 for(const id of ['titleRecords','pauseRecords','overRecords','winRecords']){
   $(id).addEventListener('click',e=>openRecords(e.currentTarget));
 }
@@ -5185,7 +5215,7 @@ $('controlsTab').addEventListener('click',()=>setSettingsPage(true));
 $('setBack').addEventListener('click',closeSettings);
 for(const id of ['volS','musS','sensS'])$(id).addEventListener('change',persist);
 $('resumeBtn').addEventListener('click',()=>{if(state==='play')lock();});
-$('quitBtn').addEventListener('click',toTitle);
+$('quitBtn').addEventListener('click',()=>askConfirm('원정을 포기하면 지금까지의 영혼을 정산하고 이번 원정이 끝납니다.','포기하기',toTitle));
 $('overTitle').addEventListener('click',toTitle);
 $('winTitle').addEventListener('click',toTitle);
 $('endlessBtn').addEventListener('click',()=>{if(state!=='win')return;state='play';nextFloor();lock();});
@@ -5210,9 +5240,9 @@ function frame(t){
   if(state==='play'&&locked&&!infoView){update(dt);autosaveRun(dt);}
   else if(state==='title'){p.a+=dt*.12;p.time+=dt;flick+=dt;}
   draw();
-  show('title',state==='title'&&!panel);
+  show('title',state==='title'&&(!panel||panel==='confirm'));
   show('meta',panel==='meta');show('settings',panel==='settings');show('records',panel==='records');show('ach',panel==='ach');
-  const paused=state==='play'&&!locked&&!panel&&!infoView&&performance.now()-lockReq>500;
+  const paused=state==='play'&&!locked&&(!panel||panel==='confirm')&&!infoView&&performance.now()-lockReq>500;
   if(paused&&$('pause').classList.contains('hidden'))renderPauseAbilities();
   show('pause',paused);show('weapons',state==='play'&&infoView==='weapons'&&!panel);
   show('upg',state==='upgrade');show('over',state==='over'&&!panel);show('win',state==='win'&&!panel);
