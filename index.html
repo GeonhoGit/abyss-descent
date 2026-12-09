@@ -33,6 +33,7 @@
   .col button{width:min(340px,100%)}
   .small{font-size:13px;line-height:1.7;color:var(--muted)}
   #runSaveLine{white-space:pre-line;font-size:13px}
+  .pause-ability.relic{border-color:#c9a35c80}.pause-ability.relic h4{color:#ffd27a}.pause-ability.relic.curse{border-color:#a0507a90}.pause-ability.relic.curse h4{color:#e0a0d0}
   #confirmBox{z-index:20;justify-content:center;background:rgba(4,11,13,.72)}
   .confirm-panel{width:min(460px,100%);text-align:center}#confirmText{margin:0 0 22px;font-size:17px;line-height:1.7;color:var(--paper);word-break:keep-all}
   .confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}.confirm-actions button{min-width:0;font-size:15px;padding:12px}
@@ -97,6 +98,13 @@
   .title-actions button{min-width:0;padding:13px 18px;font-size:16px}
   .title-actions .primary{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;min-height:60px;font-size:19px;text-align:left;letter-spacing:.05em}
   .button-arrow{color:var(--ember);font-size:20px;font-weight:400}
+  .asc-row{grid-column:1/-1;display:grid;grid-template-columns:46px 1fr 46px;gap:8px;align-items:stretch}
+  .asc-row button{padding:0;font-size:16px}
+  .asc-row button:disabled{opacity:.3;cursor:default}
+  #ascInfo{border:1px solid var(--line);padding:9px 12px;background:rgba(10,18,19,.6)}
+  #ascName{font-size:16px;color:#e6c98f;letter-spacing:.04em}
+  #ascName b{color:#e27b68}
+  #ascDesc{font-size:13px;line-height:1.6;color:#b9c2b6;margin-top:3px}
   #bestLine{min-height:22px;margin-top:14px;font-size:14px;color:#aab5ab;font-variant-numeric:tabular-nums}
   .help{max-width:640px;margin-top:26px;padding-top:18px;font-size:15px;line-height:1.9;color:#c2cabd;border-top:1px solid var(--line)}
   .help kbd{font-size:13px;padding:1px 7px;margin-right:2px}
@@ -221,6 +229,11 @@
       <div class="title-actions">
         <button id="continueBtn" class="primary hidden">원정 이어하기 <span class="button-arrow" aria-hidden="true">↗</span></button>
         <button id="startBtn" class="primary">모험 시작 <span class="button-arrow" aria-hidden="true">↗</span></button>
+        <div id="ascRow" class="asc-row hidden">
+          <button id="ascDown" aria-label="심연 단계 낮추기">◀</button>
+          <div id="ascInfo" aria-live="polite"><div id="ascName"></div><div id="ascDesc"></div></div>
+          <button id="ascUp" aria-label="심연 단계 올리기">▶</button>
+        </div>
         <button id="metaBtn">영구 강화</button>
         <button id="setBtn">설정</button>
         <button id="titleRecords">원정 기록</button>
@@ -296,6 +309,11 @@
         </div>
         <div class="aim-sample"><span>조준점 미리보기</span><canvas id="crossPreview" width="160" height="72" aria-hidden="true"></canvas></div>
         <button id="fsBtn" class="sm">전체화면 전환</button>
+      </section>
+      <section class="settings-section" aria-labelledby="tutHeading">
+        <h3 id="tutHeading">안내</h3>
+        <p class="small settings-help">켜 두면 새 원정의 지하 1층에서 이동 · 대시 · 공격 · 무기 휠 · 상호작용을 차례로 알려 줍니다. 안내를 끝까지 마치면 자동으로 꺼집니다.</p>
+        <button id="tutBtn" class="sm" aria-pressed="true">첫 판 안내: 켜짐</button>
       </section>
       <section class="settings-section" aria-labelledby="soundHeading">
         <h3 id="soundHeading">소리</h3>
@@ -463,7 +481,64 @@ const SAVE_KEY='abyss_save_v2';
 const RUN_SAVE_KEY='abyss_run_v1';
 const RUN_SAVE_ENABLED=true;
 const RUN_HISTORY_LIMIT=10;
-const save={souls:0,ach:{},meta:{},best:0,wins:0,runs:0,sens:1,vol:.7,mus:.5,q:1,cameraShake:1,crosshairScale:1,hudScale:.5,runHistory:[],bindings:defaultBindings()};
+/* ---------- 첫 판 안내: 지하 1층에서 조작을 하나씩 알려 준다. 이미 해 본 동작은 그 단계가 오자마자 통과한다 ---------- */
+const keyRow=(...ids)=>'['+ids.map(id=>bindingLabel(id,true)).join(' ')+']';
+const TUT=[
+  {id:'move',t:()=>keyRow('forward','left','back','right')+' 이동 · 마우스로 둘러보기',s:()=>'주변을 걸으며 시선을 돌려 보세요'},
+  {id:'dash',t:()=>'['+bindingLabel('dash')+'] 대시',s:()=>'대시하는 동안에는 공격과 함정에 맞지 않습니다'},
+  {id:'attack',t:()=>'좌클릭 공격 · 우클릭 검 베기',s:()=>'세 번째 베기는 강한 일격이 됩니다'},
+  {id:'wheel',t:()=>'['+bindingLabel('weapons',true)+']을 누르고 있으면 무기 휠',s:()=>'마우스로 고르고 손을 떼면 바뀝니다 · ['+bindingLabel('cycle',true)+'] 다음 무기'},
+  {id:'interact',t:()=>'['+bindingLabel('interact',true)+'] 상호작용',s:()=>'안내 문구가 뜨는 물건·제단·포탈 앞에서 누르세요'}
+];
+const TUT_OK=.9,TUT_END=5;
+let tut=null;
+function startTut(){tut=save.tut?{i:0,ok:0,end:0,done:{},dist:0,turn:0,lx:p.x,ly:p.y,la:p.a}:null;}
+function tutMark(id){if(tut)tut.done[id]=true;}
+function finishTut(){
+  tut=null;
+  if(save.tut){save.tut=false;persist();syncTutBtn();}
+}
+function tutTick(dt){
+  if(!tut)return;
+  tut.dist+=Math.min(1,Math.hypot(p.x-tut.lx,p.y-tut.ly));tut.lx=p.x;tut.ly=p.y;
+  tut.turn+=Math.abs(Math.atan2(Math.sin(p.a-tut.la),Math.cos(p.a-tut.la)));tut.la=p.a;
+  if(tut.dist>=3&&tut.turn>=1.2)tut.done.move=true;
+  if(p.dashT>0)tut.done.dash=true;
+  if(tut.i>=TUT.length){tut.end+=dt;if(tut.end>=TUT_END)finishTut();return;}
+  if(tut.ok>0){tut.ok-=dt;if(tut.ok<=0)tut.i++;}
+  else if(tut.done[TUT[tut.i].id]){tut.ok=TUT_OK;sfx('pick');}
+}
+function syncTutBtn(){const b=$('tutBtn');if(!b)return;b.textContent='첫 판 안내: '+(save.tut?'켜짐':'꺼짐');b.setAttribute('aria-pressed',String(!!save.tut));}
+function drawTut(g,cx){
+  if(!tut||state!=='play'||infoView)return;
+  const last=tut.i>=TUT.length,st=last?null:TUT[tut.i],w=280,h=46,x=240-w/2,y=36;
+  const k=Math.max(.75,save.hudScale||1);
+  g.save();g.translate(240+cx,y);g.scale(k,k);g.translate(-240,-y);
+  g.globalAlpha=last?clamp(TUT_END-tut.end,0,1):1;
+  hudFrame(g,x,y,w,h);g.textAlign='center';
+  hudText(g,last?'안내 끝':'첫 판 안내  '+(tut.i+1)+' / '+TUT.length,240,y+11,'#b59b67',7,true);
+  hudText(g,last?'적을 처치해 포탈 봉인을 풀고 내려가세요':st.t(),240,y+26,tut.ok>0?'#9fe0b0':'#f0e4c8',11,true);
+  hudText(g,last?'안내는 설정 › 화면 · 소리에서 다시 켤 수 있습니다':st.s(),240,y+39,'#a3b7a8',8);
+  if(tut.ok>0){g.textAlign='left';hudText(g,'✓',x+10,y+27,'#9fe0b0',13,true);}
+  for(let i=0;i<TUT.length;i++)R(g,x+w-10-(TUT.length-i)*7,y+6,5,2,i<tut.i||(i===tut.i&&tut.ok>0)?'#9fe0b0':'#3e4b47');
+  g.globalAlpha=1;g.textAlign='left';g.restore();
+}
+/* ---------- 심연 단계: 100층을 깨면 다음 단계가 열린다. 단계마다 조건이 하나씩 쌓이고 영혼 보상이 늘어난다 ---------- */
+const ASC_MAX=10,ASC_SOUL=.2;
+const ASC=[
+  null,
+  {n:'굶주린 무리',d:'몬스터 체력 +15%'},
+  {n:'메마른 샘',d:'모든 회복량 -25%'},
+  {n:'날카로운 송곳니',d:'몬스터 공격력 +15%'},
+  {n:'정예의 행진',d:'정예 몬스터가 두 배 자주 나온다'},
+  {n:'탐욕스러운 상인',d:'상인 물건값 +25%'},
+  {n:'강대한 군주들',d:'보스 체력 +30%'},
+  {n:'얇아진 육신',d:'최대 체력 -20으로 시작'},
+  {n:'귀한 물약',d:'체력 물약이 절반만 떨어진다'},
+  {n:'빈 주머니',d:'골드 획득 -25%'},
+  {n:'심연의 분노',d:'몬스터 공격력 추가 +20%'}
+];
+const save={tut:true,asc:0,ascSel:0,souls:0,ach:{},meta:{},best:0,wins:0,runs:0,sens:1,vol:.7,mus:.5,q:1,cameraShake:1,crosshairScale:1,hudScale:.5,runHistory:[],bindings:defaultBindings()};
 const launcherUrl='http://127.0.0.1:49761/abyss/';
 const fileGame=window.location?.protocol==='file:';
 const fileHint='쿠키 자동 저장을 사용하려면 게임 폴더의 ‘게임 실행.cmd’를 여세요. 파일을 직접 열면 임시 플레이로 진행됩니다.';
@@ -525,12 +600,16 @@ function applyProgress(raw){
   save.bindings=readBindings(s.bindings);
   for(const k of ['souls','best','wins','runs'])
     if(Number.isFinite(s[k]))save[k]=Math.floor(clamp(s[k],0,Number.MAX_SAFE_INTEGER));
+  if(Number.isFinite(s.asc))save.asc=Math.floor(clamp(s.asc,0,ASC_MAX));
+  if(Number.isFinite(s.ascSel))save.ascSel=Math.floor(clamp(s.ascSel,0,save.asc));
   for(const [k,min,max] of [['sens',.2,3],['vol',0,1],['mus',0,1],['q',0,2],['cameraShake',0,1],['crosshairScale',.5,2],['hudScale',.5,1]])
     if(Number.isFinite(s[k]))save[k]=clamp(s[k],min,max);
   save.q=Math.floor(save.q);
   if(Array.isArray(s.runHistory))save.runHistory=s.runHistory.slice(0,RUN_HISTORY_LIMIT).map(upgradeLegacyRecord).filter(validFinishedRecord);
   if(s.ach&&typeof s.ach==='object'&&!Array.isArray(s.ach))
     for(const [k,v] of Object.entries(s.ach))if(/^[a-z0-9]{1,20}$/.test(k)&&v===1)save.ach[k]=1;
+  // 안내가 생기기 전부터 플레이한 기록이면 안내를 끈 채로 시작한다.
+  if(typeof s.tut==='boolean')save.tut=s.tut;else if(Number.isFinite(s.runs)&&s.runs>0)save.tut=false;
   if(typeof s.lastEndedRun==='string'&&/^[a-z0-9-]{1,80}$/.test(s.lastEndedRun))save.lastEndedRun=s.lastEndedRun;
   if(s.meta&&typeof s.meta==='object'&&!Array.isArray(s.meta))
     for(const m of META)if(Number.isFinite(s.meta[m.id]))save.meta[m.id]=Math.floor(clamp(s.meta[m.id],0,m.max));
@@ -778,8 +857,24 @@ const texRock=(b,seed)=>makeTex((x,y)=>{
   const mineral=Math.max(0,stoneNoise(x,y,4,seed+49)-.68)*.17;
   return [b[0]*n+mineral*23,b[1]*n+mineral*24,b[2]*n+mineral*19];
 });
+// 금 간 벽(지도 값 4): 가운데가 움푹 패이고 사방으로 갈라진 벽돌. 비밀 방 입구다.
+const texCrack=(b,m,seed)=>makeTex((x,y)=>{
+  const c=brickAt(x,y,b,m,seed),dx=x-32,dy=y-34;
+  let line=99;
+  for(const [ax,ay] of [[-1.1,-.9],[1,-1.05],[-1.2,.7],[.9,.95],[.12,-1.3],[-.2,1.2]]){
+    const L=Math.hypot(ax,ay),ux=ax/L,uy=ay/L,t=dx*ux+dy*uy;if(t<0||t>27)continue;
+    const wob=Math.sin(t*.55+ax*5)*1.6+Math.sin(t*1.3+ay*3)*.7;
+    line=Math.min(line,Math.abs(-dx*uy+dy*ux-wob)-(1.5-t*.045));
+  }
+  const hole=Math.hypot(dx*1.15,dy)-4.2;
+  if(hole<0)return c.map(v=>v*.16);
+  if(line<0)return c.map(v=>v*.2);
+  if(line<.9)return c.map(v=>v*(dx+dy<0?.55:1.2));
+  const chip=Math.max(0,1-Math.hypot(dx,dy)/14)*.18;
+  return c.map(v=>v*(1-chip));
+});
 function theme(name,b,m,glow,fl,ce,s,fog){
-  return {name,wall:[texBrick(b,m,s),texRune(b,m,glow,s),texTorch(b,m,s,0)],torchB:texTorch(b,m,s,1),floor:texTile(fl,s+1),ceil:texRock(ce,s+2),fog};
+  return {name,wall:[texBrick(b,m,s),texRune(b,m,glow,s),texTorch(b,m,s,0),texCrack(b,m,s)],torchB:texTorch(b,m,s,1),floor:texTile(fl,s+1),ceil:texRock(ce,s+2),fog};
 }
 const THEMES=[
   theme('잿빛 지하묘지',[133,145,139],[32,41,40],[122,187,172],[88,100,96],[72,83,80],1,[13,24,25]),
@@ -1324,6 +1419,17 @@ const SPF={
   }),
   lord:two(dLord),
 };
+// 구해 준 포로: 청록 목도리를 두른 석궁수
+function allyArt(g,shoot){
+  E(g,32,62,13,2.5,'#1d1712');
+  P(g,[22,26,42,26,46,61,18,61],'#4f5a4a');P(g,[24,27,30,27,26,59,20,59],'#6c7a62');R(g,22,41,20,3,'#7a5a3a');R(g,30,41,4,3,'#b59b67');
+  R(g,23,56,7,7,'#3a2e22');R(g,34,56,7,7,'#3a2e22');
+  E(g,32,17,8,9,'#3b4a40');P(g,[24,18,32,6,40,18],'#45584c');E(g,32,19,5.5,6,'#a88a6c');R(g,28.5,18,2,1.5,'#2a2018');R(g,33.5,18,2,1.5,'#2a2018');P(g,[28,22,36,22,32,27],'#5b4030');R(g,30,23,4,1,'#2a2018');
+  R(g,23,27,18,4,'#91cabc');R(g,36,30,4,9,'#78b9b0');
+  const k=shoot?-3:0;
+  R(g,12,35+k,32,3,'#6b4d2e');R(g,12,35+k,32,1,'#a07a4a');R(g,12,30+k,2,13,'#8f969a');R(g,40,34+k,7,6,'#4a3420');R(g,13,36+k,1,1,'#d8cfb8');
+  if(shoot){E(g,9,36+k,4,3,'#ffe08a');E(g,9,36+k,2,1.5,'#fff6d8');}
+}
 const SP={
   merchant:spr(g=>{P(g,[23,24,40,24,52,63,13,63],'#413f31');P(g,[25,25,31,27,24,61,18,61],'#6f6650');P(g,[34,27,40,26,45,61,35,63],'#34382d');P(g,[32,5,43,16,41,29,23,29,21,15],'#55523d');E(g,32,20,7,8,'#ae9270');P(g,[24,17,31,12,38,17,37,20,26,20],'#332f25');R(g,27,20,3,1,'#e5a662');R(g,34,20,3,1,'#e5a662');P(g,[27,25,37,25,34,32,29,31],'#8a8871');
     E(g,49,34,10,14,'#554733');R(g,43,24,12,3,'#927b50');R(g,44,30,10,1,'#9b8760');R(g,46,27,2,13,'#372e24');R(g,23,40,17,3,'#8b7750');R(g,29,39,4,5,'#b59b67');
@@ -1370,6 +1476,42 @@ Object.assign(SP,{
     E(g,32,21,13,3.6,'#3a1f1c');E(g,32,20.4,10.5,2.6,'#a2483c');E(g,29,19.8,3,1,'#db8870');
     R(g,13,13,3,9,'#d2c6ab');R(g,48,13,3,9,'#d2c6ab');P(g,[14.5,7,16.5,13,12.5,13],'#e5a662');P(g,[49.5,7,51.5,13,47.5,13],'#e5a662');}),
   parcel:spr(g=>{E(g,32,56,15,5,'#2b2017');P(g,[18,56,46,56,42,38,22,38],'#8c6b45');P(g,[22,38,42,38,38,30,26,30],'#b08a57');R(g,30,26,4,6,'#5b2a2a');R(g,19,46,26,2,'#5b2a2a');}),
+  // 모루: 나무 밑동 위의 쇠모루, 달군 쇠와 망치
+  anvil:spr(g=>{E(g,32,61,22,3,'#1d1712');P(g,[18,63,46,63,44,44,20,44],'#6b4d2e');R(g,20,44,24,3,'#8a6a40');for(const x of [24,31,38])R(g,x,47,1,14,'#4a3420');
+    P(g,[10,30,54,30,50,36,40,38,40,44,24,44,24,38,14,36],'#4e5a58');P(g,[10,30,54,30,52,32,12,32],'#8f9c98');P(g,[4,30,10,30,14,36,8,34],'#4e5a58');
+    R(g,26,24,12,6,'#ff9a52');R(g,27,25,10,2,'#ffe08a');E(g,32,23,8,2,'#ff6a30');
+    R(g,42,16,3,14,'#6b4d2e');P(g,[37,12,50,12,50,18,37,18],'#7b8784');R(g,37,12,13,1.5,'#c4c9b5');
+    for(const [x,y] of [[22,20],[40,10],[30,14]])R(g,x,y,1.4,1.4,'#ffd27a');}),
+  // 유물: 받침돌 위에 떠 있는 부적(일반은 금빛, 저주는 보랏빛 해골)
+  gambler:spr(g=>{E(g,32,61,25,3,'#1d1712');
+    P(g,[18,26,46,26,52,50,12,50],'#4a2f3a');P(g,[22,27,30,27,26,48,16,48],'#6b4352');
+    P(g,[21,25,32,5,43,25,40,31,24,31],'#3a2430');E(g,32,22,6,6,'#b08a68');R(g,28,21,3,1.5,'#ffd27a');R(g,34,21,3,1.5,'#ffd27a');P(g,[28,25,36,25,32,29],'#7a5a44');R(g,38,24,2,2,'#e0c27e');
+    R(g,7,44,50,5,'#6b4d2e');R(g,7,44,50,1.5,'#9a7448');R(g,11,49,4,14,'#4a3420');R(g,49,49,4,14,'#4a3420');
+    for(const [x,c] of [[10,'#8a6a40'],[26,'#7a4a8a'],[42,'#8a6a40']]){R(g,x,34,12,10,c);R(g,x,34,12,2,'#c9a368');R(g,x+5,38,3,3,'#e0c27e');}
+    R(g,23,40,3,3,'#e6e0cc');R(g,38,41,3,3,'#e6e0cc');R(g,24,41,1,1,'#2a1a20');R(g,39,42,1,1,'#2a1a20');}),
+  cursed:spr(g=>{E(g,32,62,27,3,'#1a1218');R(g,4,28,56,34,'#2a2030');R(g,7,31,50,28,'#4a3552');P(g,[4,28,10,13,52,11,60,27],'#5a3f66');P(g,[10,14,52,13,55,19,8,20],'#7a5888');
+    R(g,4,27,56,5,'#6e5a74');R(g,4,27,56,1,'#a48ab0');
+    for(let k=0;k<11;k++){R(g,6+k*4.6,31+k*2.5,3,3,'#8f969a');R(g,55-k*4.6,31+k*2.5,3,3,'#8f969a');}
+    E(g,32,37,7,7,'#d8cfb8');R(g,28,41,8,5,'#d8cfb8');E(g,29,36,2,2.2,'#2a1030');E(g,35,36,2,2.2,'#2a1030');R(g,31,39,2,2,'#2a1030');R(g,29,44,1,2,'#2a1030');R(g,32,44,1,2,'#2a1030');R(g,35,44,1,2,'#2a1030');
+    for(const [x,y] of [[11,50],[49,50],[19,16],[43,16]])R(g,x,y,3,3,'#c07ae0');}),
+  cursedOpen:spr(g=>{E(g,32,62,27,3,'#1a1218');P(g,[7,34,10,12,53,10,57,31],'#3a2a44');P(g,[13,29,15,16,48,15,51,28],'#1e1624');R(g,4,35,56,27,'#3f2d48');R(g,7,34,50,10,'#0e0a12');R(g,7,42,50,3,'#6e5a74');R(g,7,53,50,2,'#221a28');
+    for(let k=0;k<4;k++){R(g,1+k*3.5,58+(k%2),3,3,'#7a8084');R(g,50+k*3.5,58+(k%2),3,3,'#7a8084');}E(g,32,33,12,3,'#5d2f78');}),
+  captive:spr(g=>{E(g,32,62,23,3,'#1d1712');R(g,9,57,46,6,'#3e4442');R(g,9,8,46,4,'#3e4442');P(g,[13,8,51,8,45,2,19,2],'#4e5654');R(g,31,0,2,3,'#6a716e');
+    E(g,32,52,9,7,'#5a5446');P(g,[24,57,40,57,38,40,26,40],'#6e6450');E(g,32,35,6,6,'#a88a6c');P(g,[26,33,32,27,38,33,37,30,27,30],'#3b3328');R(g,29,35,2,1,'#2a2018');R(g,34,35,2,1,'#2a2018');R(g,26,44,3,8,'#a88a6c');R(g,35,44,3,8,'#a88a6c');R(g,27,47,10,2,'#7b8784');
+    for(let x=11;x<=51;x+=6){R(g,x,11,2,46,'#6f7774');R(g,x,11,1,46,'#9aa29e');}R(g,9,31,46,2,'#55605c');
+    R(g,29,29,6,6,'#b59b67');R(g,31,31,2,3,'#3a3020');}),
+  cageOpen:spr(g=>{E(g,32,62,23,3,'#1d1712');R(g,9,57,46,6,'#3e4442');R(g,9,8,46,4,'#3e4442');P(g,[13,8,51,8,45,2,19,2],'#4e5654');
+    for(const x of [41,47,51]){R(g,x,11,2,46,'#6f7774');R(g,x,11,1,46,'#9aa29e');}R(g,39,31,16,2,'#55605c');
+    for(const x of [1,6,11])R(g,x,13,2,44,'#6f7774');R(g,1,31,12,2,'#55605c');
+    for(let k=0;k<5;k++)R(g,18+k*4,58-(k%2),3,3,'#7a8084');R(g,26,55,6,4,'#b59b67');}),
+  ally:spr(g=>allyArt(g,false)),
+  allyShoot:spr(g=>allyArt(g,true)),
+  relic:spr(g=>{E(g,32,60,14,3,'#2b2017');P(g,[20,62,44,62,41,52,23,52],'#5b6058');R(g,22,51,20,2,'#8a8f84');
+    E(g,32,30,14,14,'#3a2e14');E(g,32,30,11,11,'#c9a35c');E(g,32,30,8,8,'#ffd27a');P(g,[32,22,36,30,32,38,28,30],'#fff2c0');
+    for(const [x,y] of [[32,13],[47,30],[32,47],[17,30]])E(g,x,y,1.6,1.6,'#ffe9a8');R(g,31,42,2,9,'#c9a35c');}),
+  relicCurse:spr(g=>{E(g,32,60,14,3,'#1a1020');P(g,[20,62,44,62,41,52,23,52],'#3e3448');R(g,22,51,20,2,'#5e4f70');
+    E(g,32,30,14,14,'#24103f');E(g,32,29,10,10,'#c18af0');E(g,32,29,7.5,8,'#e8e0f0');E(g,29,28,2,2.4,'#24103f');E(g,35,28,2,2.4,'#24103f');R(g,29.5,34,5,2,'#24103f');
+    for(const [x,y] of [[20,18],[44,18],[18,40],[46,40]])E(g,x,y,1.4,1.4,'#e06a6a');R(g,31,40,2,11,'#6c3aa8');}),
   // 워프석: 꺼진 상태와 활성화된 상태(청록 룬이 빛남)
   warp:spr(g=>{E(g,32,59,20,5,'#26302c');P(g,[12,63,52,63,48,55,16,55],'#3b4742');P(g,[22,55,42,55,39,14,32,6,25,14],'#55615a');P(g,[22,55,27,55,27,14,25,14],'#6d7a71');P(g,[37,55,42,55,39,14,37,14],'#3c4842');
     R(g,29,22,6,2,'#2a3532');R(g,30,30,4,2,'#2a3532');P(g,[28,38,36,38,32,46],'#2a3532');R(g,29,48,6,2,'#2a3532');E(g,32,9,3,3,'#46524c');}),
@@ -1964,7 +2106,19 @@ function placeMerchant(rs){
   return false;
 }
 // 보따리 위 4칸: 회복·보급 1개, 무기·생명의 정수 또는 비전서 1개, 상인 전용 상품 2개
-function rollStock(){
+// 희귀 상인(비밀 방): 저주 없는 유물 최대 2개, 싼 비전서, 생명의 정수
+function rollRareStock(){
+  const left=Object.keys(RELICS).filter(id=>!RELICS[id].curse&&!p.relics.includes(id)&&!items.some(it=>it.type==='relic'&&it.id===id));
+  const rec=[];
+  for(let k=0;k<2&&left.length;k++)rec.push({kind:'relic',art:left.splice(Math.floor(Math.random()*left.length),1)[0],cost:140+floorN*5});
+  const pool=UPG.filter(u=>u.id!=='heal'&&(p.ups[u.id]||0)<(u.max||99)&&!(!hasAnyGun()&&(u.id==='gun'||u.id==='ammo')));
+  while(rec.length<3&&pool.length)rec.push({kind:'tome',art:pool.splice(Math.floor(Math.random()*pool.length),1)[0].id,cost:55+floorN*6});
+  rec.push({kind:'essence',art:'hp',cost:70});
+  while(rec.length<RUG_SLOTS.length)rec.push({kind:'heal',art:'heal',cost:20});
+  return rec.slice(0,RUG_SLOTS.length).map(it=>restoreStock({...it,cost:ascPrice(it.cost),sold:false}));
+}
+function rollStock(rare){
+  if(rare)return rollRareStock();
   const rec=[];
   rec.push(hasAnyGun()&&Math.random()<.5?{kind:'ammo',art:'ammo',cost:25}:{kind:'heal',art:'heal',cost:30});
   const miss=[1,2,3,4,5,6,7].filter(i=>!p.has[i]);
@@ -1973,7 +2127,7 @@ function rollStock(){
   rec.push(pool.length&&Math.random()<.5?{kind:'tome',art:pick(pool).id,cost:70+floorN*8}:gear);
   const goods=Object.keys(GOODS).filter(k=>!(GOODS[k].block&&GOODS[k].block()));
   for(let i=0;i<GOODS_PER_SHOP&&goods.length;i++){const k=goods.splice(Math.floor(Math.random()*goods.length),1)[0];rec.push({kind:'goods',art:k,cost:GOODS[k].cost()});}
-  return rec.map(it=>restoreStock({...it,sold:false}));
+  return rec.map(it=>restoreStock({...it,cost:ascPrice(it.cost),sold:false}));
 }
 // 예전 저장(보따리 없는 상인)이나 재고가 비어 있는 층을 이어 받을 때 보따리와 물건을 채운다.
 function ensureMerchantRug(){
@@ -1982,7 +2136,7 @@ function ensureMerchantRug(){
     const r=rooms.find(r=>m.x>=r.x&&m.x<r.x+r.w&&m.y>=r.y&&m.y<r.y+r.h),s2=r&&rugSpot(r,true);
     if(s2)Object.assign(m,s2);else{m.rx=m.x;m.ry=m.y;}
   }
-  if(!shopStock)shopStock=rollStock();
+  if(!shopStock)shopStock=rollStock(!!m.rare);
   shopStock=shopStock.slice(0,RUG_SLOTS.length);
 }
 function stockDesc(it){return it.kind==='tome'?(UPG.find(u=>u.id===it.art)?.d??it.d):it.d;}
@@ -2085,13 +2239,13 @@ function newPlayer(){
     gunMotion:{weapon:0,swayX:0,swayY:0,move:0,dash:0,recoil:0,recoilV:0},
     moveVX:0,moveVY:0,gait:0,strafe:0,
     dashT:0,dashCd:0,ddx:0,ddy:0,hurt:0,inv:0,bob:0,step:0,moving:false,shockCd:0,shockFx:0,orbA:0,
-    revive:ml('revive'),won:false,bossKills:0,ended:false,metrics:newRunMetrics(),buff:{rage:0,haste:0,stone:0},warpCd:0,
+    revive:ml('revive'),won:false,bossKills:0,ended:false,metrics:newRunMetrics(),buff:{rage:0,haste:0,stone:0},warpCd:0,relics:[],rel:{storm:10,rush:0,berserk:false,ward:false},wlv:[0,0,0,0,0,0,0,0],asc:0,ally:null,
     m:{sword:1+.06*ml('edge'),gun:1,spd:1,rate:1,leech:0,crit:.05,ammo:1,armor:0,reach:1,dash:1,gold:1,chain:0,thorns:0,regen:0,shock:0,orbit:0,frost:0,magnet:0},ups:{}};
   if(ml('pistol')){pl.has[1]=true;pl.ammo.b=30;}
   return pl;
 }
 function msg(t){msgs.push({t,life:3.2});if(msgs.length>5)msgs.shift();}
-function heal(n){p.hp=Math.min(p.maxhp,p.hp+n);}
+function heal(n){n*=ascOn(2)?.75:1;p.hp=Math.min(p.maxhp,p.hp+n);return n;}
 
 /* ---------- 맵 ---------- */
 const M=(x,y)=>(x<0||y<0||x>=MS||y>=MS)?1:map[y*MS+x];
@@ -2153,14 +2307,261 @@ function freeCell(r,minD){
   }
   return [r.cx+.5,r.cy+.5];
 }
+/* ---------- 비밀 방: 방 벽 한 칸이 금 간 벽(지도 값 4)이고 그 뒤에 숨은 작은 방이 있다 ----------
+   근접 무기로 내리치거나 충격파·폭발로 부수면 열린다. 안에는 보물(상자·골드·유물) 또는 희귀 상인이 있다. */
+const SECRET_CHANCE=.45,SECRET_MERCHANT=.45;
+function carveSecret(){
+  for(let t=0;t<160;t++){
+    const r=pick(rooms);if(bossFloor&&r===rooms[0])continue;
+    const w=ri(4,5),h=ri(4,5),side=ri(0,3);let dx,dy,sx,sy;
+    if(side<2){dy=ri(r.y+1,r.y+r.h-2);dx=side===0?r.x+r.w:r.x-1;sx=side===0?dx+1:dx-w;sy=dy-ri(1,h-2);}
+    else{dx=ri(r.x+1,r.x+r.w-2);dy=side===2?r.y+r.h:r.y-1;sy=side===2?dy+1:dy-h;sx=dx-ri(1,w-2);}
+    if(sx<2||sy<2||sx+w>MS-2||sy+h>MS-2||!map[dy*MS+dx])continue;
+    let ok=true;
+    for(let y=sy-1;ok&&y<=sy+h;y++)for(let x=sx-1;x<=sx+w;x++)if(!(x===dx&&y===dy)&&map[y*MS+x]===0){ok=false;break;}
+    if(!ok)continue;
+    for(let y=sy;y<sy+h;y++)for(let x=sx;x<sx+w;x++)map[y*MS+x]=0;
+    map[dy*MS+dx]=4;
+    return {dx,dy,sx,sy,sw:w,sh:h};
+  }
+  return null;
+}
+// 바라보는 방향으로 reach 안에 금 간 벽이 있으면 그 칸 번호, 없으면 -1
+function crackAhead(reach){
+  const d=castRay(p.x,p.y,p.a,reach+.6);if(d>reach)return -1;
+  const x=Math.floor(p.x+Math.cos(p.a)*(d+.02)),y=Math.floor(p.y+Math.sin(p.a)*(d+.02));
+  return M(x,y)===4?y*MS+x:-1;
+}
+// (x,y)에서 rad 안에 보이는 금 간 벽을 모두 부순다(충격파·폭발).
+function crackNear(x,y,rad){
+  let any=false;const x0=Math.floor(x),y0=Math.floor(y),R2=Math.ceil(rad)+1;
+  for(let j=y0-R2;j<=y0+R2;j++)for(let i=x0-R2;i<=x0+R2;i++){
+    if(i<1||j<1||i>=MS-1||j>=MS-1||map[j*MS+i]!==4)continue;
+    const cx=i+.5,cy=j+.5,d=Math.hypot(cx-x,cy-y);if(d>rad+.5)continue;
+    if(d>.8&&castRay(x,y,Math.atan2(cy-y,cx-x),d+1)<d-.8)continue;
+    if(openSecret(j*MS+i))any=true;
+  }
+  return any;
+}
+function openSecret(i){
+  if(map[i]!==4)return false;
+  map[i]=0;const x=i%MS,y=(i/MS)|0;
+  sfx('boom');shake=Math.max(shake,6);spawnParts(x+.5,y+.5,.4,PART.k,14,2.6);spawnParts(x+.5,y+.5,.6,PART.w,8,2);addFx(x+.5,y+.5,SP.puff,.9,.2,.4);
+  const it=items.find(s2=>s2.type==='secret'&&Math.floor(s2.x)===x&&Math.floor(s2.y)===y);
+  if(it){it.got=true;fillSecret(it);}else msg('금 간 벽이 무너졌다');
+  saveRun();return true;
+}
+function fillSecret(s2){
+  const r={x:s2.sx,y:s2.sy,w:s2.sw,h:s2.sh,cx:s2.sx+(s2.sw>>1),cy:s2.sy+(s2.sh>>1)};
+  addLight(r.cx,r.cy,300,4);
+  if(s2.kind==='merchant'&&!merchantItem()){
+    const spot=rugSpot(r,true);
+    if(spot){items.push({type:'merchant',rare:true,...spot});shopStock=rollStock(true);msg('숨겨진 방 — 희귀 상인이 유물을 펼쳐 놓았다!');sfx('ach');return;}
+  }
+  for(let k=0;k<2;k++){const c=freeCell(r,0);items.push({x:c[0],y:c[1],type:'chest'});}
+  for(let k=0;k<5;k++){const c=freeCell(r,0);items.push({x:c[0],y:c[1],type:'coin',val:ri(6,12)+floorN});}
+  if(Math.random()<.4){const c=freeCell(r,0);dropRelic(c[0],c[1]);}
+  msg('숨겨진 보물방을 찾았다!');sfx('chest');glow=Math.max(glow,1);
+}
+/* ---------- 이벤트 방: 도박꾼 · 저주받은 상자 · 갇힌 포로 ---------- */
+const EVENT_CHANCE=.45,GAMBLE_MAX=3;
+const GAMBLE=[[32,'miss'],[28,'double'],[6,'jackpot'],[16,'supply'],[11,'chest'],[7,'relic']];
+const gambleCost=it=>ascPrice(25+floorN*3+it.n*15);
+const ikey=()=>'['+bindingLabel('interact',true)+'] ';
+function placeEvent(inner){
+  const rs=inner.filter(r=>!items.some(it=>it.type==='merchant'&&it.x>=r.x-1&&it.x<r.x+r.w+1&&it.y>=r.y-1&&it.y<r.y+r.h+1));
+  if(!rs.length)return null;
+  const kinds=['gambler','cursed'];if(!p.ally)kinds.push('captive');
+  const kind=pick(kinds),c=freeCell(pick(rs));
+  items.push(kind==='gambler'?{x:c[0],y:c[1],type:'gambler',n:0}:{x:c[0],y:c[1],type:kind});
+  addLight(Math.floor(c[0]),Math.floor(c[1]),280,4);return kind;
+}
+function gamblePrompt(it){
+  if(it.n>=GAMBLE_MAX)return '도박꾼 — "오늘 판은 여기까지일세"';
+  const c=gambleCost(it);
+  return ikey()+'도박꾼 — '+c+'골드를 걸고 상자 하나 뽑기'+(p.gold<c?' (부족)':'')+' · 남은 기회 '+(GAMBLE_MAX-it.n);
+}
+function gamble(it){
+  if(it.n>=GAMBLE_MAX){sfx('empty');return '';}
+  const c=gambleCost(it);
+  if(p.gold<c){msg('골드가 '+(c-p.gold)+' 부족하다');sfx('empty');return '';}
+  p.gold-=c;it.n++;
+  const fx=it.x+(p.x-it.x)*.45,fy=it.y+(p.y-it.y)*.45;
+  let roll=Math.random()*100,res='miss';for(const [w,k] of GAMBLE){if(roll<w){res=k;break;}roll-=w;}
+  if(res==='relic'&&!dropRelic(fx,fy))res='double';
+  if(res==='miss'){msg('빈 상자다… 도박꾼이 낄낄 웃는다');sfx('empty');}
+  else if(res==='double'||res==='jackpot'){const tot=c*(res==='jackpot'?5:2);for(let k=0;k<5;k++)drop(fx,fy,'coin',Math.round(tot/5));
+    msg(res==='jackpot'?'대박! 건 골드의 5배가 쏟아진다 (+'+tot+')':'두 배로 돌려받았다 (+'+tot+'골드)');sfx(res==='jackpot'?'ach':'coin');}
+  else if(res==='supply'){drop(fx,fy,'hp');for(const k of ownedAmmo())drop(fx,fy,AMMO[k].item);msg('보급 상자 — 물약과 탄약이 들어 있다');sfx('pick');}
+  else if(res==='chest'){items.push({x:fx,y:fy,type:'chest'});msg('상자 속에서 보물 상자가 굴러 나왔다');sfx('chest');}
+  else{msg('유물이 든 상자다!');sfx('ach');}
+  spawnParts(it.x,it.y,.4,PART.y,8,1.8);saveRun();return res;
+}
+function openCursed(it){
+  it.type='cursedOpen';sfx('mimic');shake=Math.max(shake,6);glow=Math.max(glow,1.2);spawnParts(it.x,it.y,.4,PART.p,16,2.6);
+  const tot=50+floorN*6;for(let k=0;k<5;k++)drop(it.x,it.y,'coin',Math.round(tot/5));
+  drop(it.x,it.y,'hp');
+  if(!(Math.random()<.5&&dropRelic(it.x,it.y)))for(const k of ownedAmmo())drop(it.x,it.y,AMMO[k].item);
+  const pool=poolFor(floorN),n=2+(floorN>=30?1:0);
+  for(let k=0;k<n;k++){
+    let x=it.x,y=it.y;
+    for(let t=0;t<24;t++){const a=Math.random()*TAU,r=rnd(1.8,3),nx=it.x+Math.cos(a)*r,ny=it.y+Math.sin(a)*r;
+      if(!blocked(nx,ny,.4)&&los(it.x,it.y,nx,ny)){x=nx;y=ny;break;}}
+    const e=spawnEnemy(pick(pool),x,y,true);e.awake=true;e.cd=rnd(.8,1.3);addFx(e.x,e.y,SP.puff,.7,.2,.3);
+  }
+  msg('저주가 풀려났다 — 정예 '+n+'마리가 덮쳐 온다!');saveRun();return n;
+}
+// 구해 준 포로는 그 층과 다음 층 동안 따라다니며 석궁으로 싸운다(무적). 그다음 층에 내려가면 떠난다.
+const ALLY_RANGE=7,ALLY_CD=1.1;
+const allyDmg=()=>12+floorN*1.5;
+function freeCaptive(it){
+  if(p.ally)return false;
+  it.type='cageOpen';p.ally={x:it.x,y:it.y,left:1,cd:1,sh:0};
+  sfx('revive');spawnParts(it.x,it.y,.5,PART.b,12,2);
+  msg('포로를 풀어 주었다 — 다음 층까지 함께 싸운다');saveRun();return true;
+}
+function allyMove(A,mx,my){if(!blocked(A.x+mx,A.y,.22))A.x+=mx;if(!blocked(A.x,A.y+my,.22))A.y+=my;}
+function allyTick(dt){
+  const A=p.ally;if(!A)return;
+  A.sh=Math.max(0,A.sh-dt);
+  const dx=p.x-A.x,dy=p.y-A.y,d=Math.hypot(dx,dy);
+  if(d>9||(d>2.5&&!los(A.x,A.y,p.x,p.y))){
+    const bx=p.x-Math.cos(p.a)*.8,by=p.y-Math.sin(p.a)*.8;
+    if(!blocked(bx,by,.22)&&los(p.x,p.y,bx,by)){A.x=bx;A.y=by;}else{A.x=p.x;A.y=p.y;}
+  }else if(d>1.5)allyMove(A,dx/d*Math.min(d-1.4,3.8*dt),dy/d*Math.min(d-1.4,3.8*dt));
+  A.cd-=dt;if(A.cd>0)return;
+  let tg=null,td=ALLY_RANGE;
+  for(const e of enemies){if(e.dead||e.prop)continue;const ed=Math.hypot(e.x-A.x,e.y-A.y);if(ed<td&&los(A.x,A.y,e.x,e.y)){td=ed;tg=e;}}
+  if(!tg){A.cd=.25;return;}
+  A.cd=ALLY_CD;A.sh=.18;sfx('xbow');
+  for(let k=1;k<=3;k++)addFx(A.x+(tg.x-A.x)*k/4,A.y+(tg.y-A.y)*k/4,SP.spark,.14,.42,.1);
+  addFx(tg.x,tg.y,SP.spark,.3,.45,.12);
+  damageEnemy(tg,allyDmg(),'other',true);
+}
+// 다음 층으로 내려갈 때: 남은 층이 있으면 함께 내려오고, 없으면 떠난다.
+function allyNextFloor(){
+  const A=p.ally;if(!A)return;
+  if(A.left<=0){p.ally=null;msg('함께 싸운 포로가 고개 숙여 인사하고 떠났다');return;}
+  A.left--;A.x=p.x;A.y=p.y;A.cd=1;msg('구해 준 포로가 이번 층까지 함께 싸운다');
+}
+/* ---------- 무기 강화 모루: 골드로 지금 든 무기를 +1~+3까지 강화한다. 단계마다 그 무기의 피해 +20% ---------- */
+const FORGE_MAX=3,FORGE_DMG=.2,FORGE_CHANCE=.35;
+const forgeLv=i=>(p&&p.wlv&&p.wlv[i])||0;
+const forgeMul=i=>1+FORGE_DMG*forgeLv(i);
+const forgeCost=lv=>[70,140,240][lv]+floorN*4;
+const wName=i=>WEP[i].name+(forgeLv(i)?' +'+forgeLv(i):'');
+function forgePrompt(){
+  const i=p.w,lv=forgeLv(i),key='['+bindingLabel('interact',true)+'] ';
+  if(lv>=FORGE_MAX)return '모루 — '+WEP[i].name+'은(는) 이미 최대 강화(+'+FORGE_MAX+')입니다';
+  const c=forgeCost(lv);
+  return key+'모루 — '+WEP[i].name+' +'+(lv+1)+' 강화 · '+c+'골드'+(p.gold<c?' (부족)':'')+' — 피해 +'+Math.round(FORGE_DMG*(lv+1)*100)+'%';
+}
+function forgeUse(it){
+  const i=p.w,lv=forgeLv(i);
+  if(lv>=FORGE_MAX){msg(WEP[i].name+'은(는) 더 강화할 수 없다');sfx('empty');return false;}
+  const c=forgeCost(lv);
+  if(p.gold<c){msg('골드가 '+(c-p.gold)+' 부족하다');sfx('empty');return false;}
+  p.gold-=c;p.wlv[i]=lv+1;sfx('buy');shake=Math.max(shake,3);glow=Math.max(glow,1);
+  if(it)spawnParts(it.x,it.y,.5,PART.y,14,2.6);
+  msg(WEP[i].name+' +'+(lv+1)+' 강화 완료 — 피해 +'+Math.round(FORGE_DMG*(lv+1)*100)+'%');saveRun();return true;
+}
+/* ---------- 정예 특성: 정예마다 1개(40층부터 35% 확률로 2개)의 특성이 붙어 싸우는 방식이 달라진다 ---------- */
+const AFFIX={
+  fire:{n:'불타는',d:'지나간 자리에 불씨를 남긴다',c:'#ff9a52'},
+  split:{n:'분열하는',d:'쓰러지면 작은 둘로 갈라진다',c:'#a8e07a'},
+  shield:{n:'보호막의',d:'최대 체력 40%의 보호막, 4초간 맞지 않으면 다시 찬다',c:'#8fd0ff'},
+  vamp:{n:'흡혈하는',d:'근접 공격이 맞으면 체력을 회복한다',c:'#e06a6a'},
+  blink:{n:'도약하는',d:'플레이어 근처로 순간이동한다',c:'#c18af0'},
+  haste:{n:'날쌘',d:'이동과 공격이 빠르다',c:'#ffe08a'}
+};
+const MELEE_AI=['melee','charger','blinker','ghost','bomber'];
+const hasAffix=(e,a)=>!!(e.affix&&e.affix.includes(a));
+function rollAffixes(type){
+  const T=ET[type];
+  const pool=Object.keys(AFFIX).filter(a=>!(a==='vamp'&&!MELEE_AI.includes(T.ai))&&!(a==='blink'&&T.ai==='blinker'));
+  const out=[pool.splice(Math.floor(Math.random()*pool.length),1)[0]];
+  if(floorN>=40&&Math.random()<.35)out.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+  return out;
+}
+const eliteName=e=>(e.affix||[]).map(a=>AFFIX[a].n).join(' ')+(e.affix&&e.affix.length?' ':'')+ET[e.type].name;
+function eliteAffixTick(e,dt,d){
+  if(hasAffix(e,'fire')){e.fT=(e.fT??2)-dt;if(e.fT<=0){e.fT=2.4;if(d<12&&hazards.length<30)hazards.push({x:e.x,y:e.y,t:1.3,rad:.9,dmg:10*e.dm});}}
+  if(hasAffix(e,'blink')){e.bT=(e.bT??4)-dt;
+    if(e.bT<=0&&e.los&&d>3&&d<12){e.bT=rnd(5,7);
+      for(let t=0;t<10;t++){const a=Math.random()*TAU,r=rnd(2,3.2),x=p.x+Math.cos(a)*r,y=p.y+Math.sin(a)*r;
+        if(blocked(x,y,e.r)||!los(x,y,p.x,p.y))continue;addFx(e.x,e.y,SP.puff,.7,.2,.3);e.x=x;e.y=y;addFx(e.x,e.y,SP.puff,.7,.2,.3);e.cd=Math.max(e.cd,.5);e.losT=0;sfx('dash');break;}}}
+  if(e.shMax){e.shT=Math.max(-1,e.shT-dt);if(e.shT<=0&&e.sh<e.shMax)e.sh=Math.min(e.shMax,e.sh+e.shMax*.5*dt);}
+}
+/* ---------- 유물: 보스는 확정, 정예는 8% 확률로 떨어뜨린다. 수치 강화가 아니라 플레이 방식을 바꾸는 효과, 일부는 대가가 붙은 저주 유물 ---------- */
+const RELIC_ELITE_CHANCE=.08;
+const RELICS={
+  corpsebomb:{n:'폭발하는 해골 단지',d:'적을 처치하면 25% 확률로 시체가 터져 주변 적에게 피해'},
+  dashwave:{n:'질풍의 발찌',d:'대시가 끝날 때 주변 적에게 피해를 주고 밀쳐낸다'},
+  berserk:{n:'광전사의 투구',d:'체력이 30% 이하일 때 공격 속도 +60%, 피해 +25%'},
+  firstblood:{n:'첫 피의 단검',d:'다치지 않은 적에게 주는 첫 피해 2배'},
+  stormcrown:{n:'폭풍의 관',d:'10초마다 가장 가까운 적에게 번개가 떨어진다'},
+  goldtooth:{n:'황금 이빨',d:'골드를 주울 때마다 체력 2 회복'},
+  killrush:{n:'사냥꾼의 박차',d:'적을 처치하면 3초 동안 이동 속도 +30%'},
+  ammoleech:{n:'탄약 순환기',d:'총으로 처치하면 그 총의 탄약 +2 (석궁 볼트 +1)'},
+  lastward:{n:'최후의 수호석',d:'층마다 한 번, 체력이 25% 아래로 떨어지면 3초 무적과 함께 적을 밀쳐낸다'},
+  glasscannon:{n:'유리 대포',curse:true,d:'주는 피해 +50%, 대신 최대 체력 -30%',on:()=>{p.m.sword*=1.5;p.m.gun*=1.5;p.maxhp=Math.max(1,Math.round(p.maxhp*.7));p.hp=Math.min(p.hp,p.maxhp);}},
+  bloodpact:{n:'피의 서약',curse:true,d:'처치할 때마다 체력 3 회복, 대신 물약과 샘의 회복량 절반'},
+  greedcurse:{n:'탐욕의 왕관',curse:true,d:'골드 획득 2배, 대신 받는 피해 +25%',on:()=>{p.m.gold*=2;}}
+};
+const hasRelic=id=>!!(p&&p.relics&&p.relics.includes(id));
+function dropRelic(x,y){
+  const onFloor=items.filter(it=>it.type==='relic').map(it=>it.id);
+  const left=Object.keys(RELICS).filter(id=>!p.relics.includes(id)&&!onFloor.includes(id));
+  if(!left.length)return null;
+  const id=pick(left);items.push({x:x+rnd(-.2,.2),y:y+rnd(-.2,.2),type:'relic',id});return id;
+}
+function takeRelic(it){
+  const R=RELICS[it.id];if(!R||p.relics.includes(it.id))return;
+  p.relics.push(it.id);if(R.on)R.on();it.got=true;
+  sfx(R.curse?'altar':'ach');glow=Math.max(glow,1.3);spawnParts(it.x,it.y,.5,R.curse?PART.p:PART.y,14,2.2);
+  msg((R.curse?'저주 유물 — ':'유물 획득 — ')+R.n+': '+R.d);saveRun();
+}
+function relicPush(rad,dmg,label){
+  for(const e of enemies.slice()){if(e.dead||e.prop)continue;const dx=e.x-p.x,dy=e.y-p.y,d=Math.hypot(dx,dy)||.01;if(d>rad)continue;
+    damageEnemy(e,dmg,'other',true);if(!e.dead)for(let i=0;i<4;i++)moveEnt(e,dx/d*.25,dy/d*.25);}
+  p.shockFx=Math.max(p.shockFx,.2);shake=Math.max(shake,4);sfx('boom');if(label)msg(label);
+}
+function relicTick(dt){
+  if(!p.relics||!p.relics.length)return;
+  if(hasRelic('berserk')){const low=p.hp<p.maxhp*.3;
+    if(low!==p.rel.berserk){p.rel.berserk=low;const s=low?1:-1;p.m.rate+=.6*s;p.m.sword+=.25*s;p.m.gun+=.25*s;if(low)msg('광전사의 투구가 피를 끓게 한다!');}}
+  if(p.rel.rush>0){p.rel.rush-=dt;if(p.rel.rush<=0){p.rel.rush=0;p.m.spd-=.3;}}
+  if(hasRelic('stormcrown')){p.rel.storm-=dt;
+    if(p.rel.storm<=0){let best=null,bd=12;
+      for(const e of enemies){if(e.dead||e.prop||!e.awake)continue;const d=Math.hypot(e.x-p.x,e.y-p.y);if(d<bd&&los(p.x,p.y,e.x,e.y)){bd=d;best=e;}}
+      if(best){p.rel.storm=10;addFx(best.x,best.y,SP.spark,.8,.3,.25);spawnParts(best.x,best.y,.8,PART.b,8,2);sfx('crit');damageEnemy(best,40+floorN*3,'other',true);}
+      else p.rel.storm=1;}}
+}
+function relicOnKill(e,by){
+  if(!p.relics||!p.relics.length)return;
+  if(hasRelic('killrush')){if(p.rel.rush<=0)p.m.spd+=.3;p.rel.rush=3;}
+  if(hasRelic('bloodpact'))heal(3);
+  if(hasRelic('ammoleech')&&by==='gun'){const k=WEP[p.w].ammo;if(k)p.ammo[k]=Math.min(AMAX[k],p.ammo[k]+(k==='c'?1:2));}
+  if(hasRelic('corpsebomb')&&Math.random()<.25)explode(e.x,e.y,1.6,30+floorN*2,'player');
+}
 // 몬스터 기본 체·공 보정(보스 포함, 폭발통 제외). 층에 따른 증가율은 그대로 두고 전체를 한 번 끌어올린다.
 const ENEMY_HP_MULT=1.25,ENEMY_DMG_MULT=1.15;
+const ascLv=()=>(p&&p.asc)||0;
+const ascOn=k=>ascLv()>=k;
+const ascFoeHp=()=>ascOn(1)?1.15:1;
+const ascFoeDmg=()=>(ascOn(3)?1.15:1)*(ascOn(10)?1.2:1);
+const ascBossHp=()=>ascOn(6)?1.3:1;
+const ascPrice=c=>ascOn(5)?Math.round(c*1.25):c;
+const ascSoulMul=()=>1+ASC_SOUL*ascLv();
+const ascText=lv=>lv?'심연 '+lv+'단계':'기본 난이도';
+function ascRules(lv){const out=[];for(let i=1;i<=lv;i++)out.push(ASC[i].d);return out;}
 function spawnEnemy(type,x,y,elite){
-  const T=ET[type],base=T.prop?1:ENEMY_HP_MULT,hs=(T.boss||T.prop?1:1+.13*(floorN-1))*base,ds=(1+.08*(floorN-1))*(T.prop?1:ENEMY_DMG_MULT);
+  const T=ET[type],base=T.prop?1:ENEMY_HP_MULT*ascFoeHp()*(T.boss?ascBossHp():1),hs=(T.boss||T.prop?1:1+.13*(floorN-1))*base,ds=(1+.08*(floorN-1))*(T.prop?1:ENEMY_DMG_MULT*ascFoeDmg());
   const e={type,x,y,r:T.r,hp:T.hp*hs,maxhp:T.hp*hs,dm:ds,awake:false,cd:rnd(.4,1),cd2:3,cd3:6,cd4:9,cd5:4,wind:0,wk:'',flash:0,
     los:false,losT:Math.random()*.2,strafe:Math.random()<.5?1:-1,ph:Math.random()*6,anim:Math.random(),dead:false,
     slow:0,orbT:0,chT:0,cvx:0,cvy:0,chHit:false,spn:0,elite:!!elite,prop:!!T.prop,mv:false};
-  if(elite){e.hp=e.maxhp=e.hp*(1.8+.05*clamp(floorN-3,0,8));e.dm*=1.3;e.r=Math.min(.45,T.r*1.2);}
+  if(elite){e.hp=e.maxhp=e.hp*(1.8+.05*clamp(floorN-3,0,8));e.dm*=1.3;e.r=Math.min(.45,T.r*1.2);
+    if(!T.boss&&!T.prop){e.affix=rollAffixes(type);if(e.affix.includes('shield')){e.shMax=e.maxhp*.4;e.sh=e.shMax;e.shT=0;}}}
   enemies.push(e);return e;
 }
 /* ---------- 100층 구조: 10층마다 지역, 끝자리 3·8층은 컨셉 스테이지 ---------- */
@@ -2269,7 +2670,8 @@ function placeWarps(start,exit){
     for(let t=0;t<30&&!c;t++){const q=freeCell(r,r===start?1.5:t<15?2:0);
       if(map[Math.floor(q[1])*MS+Math.floor(q[0])]===0&&Math.hypot(q[0]-portal.x,q[1]-portal.y)>1.6&&!items.some(it=>Math.hypot(it.x-q[0],it.y-q[1])<(t<15?1.2:.8)))c=q;}
     if(!c)continue;
-    items.push({x:c[0],y:c[1],type:'warp',id:id++,on:false});addLight(Math.floor(c[0]),Math.floor(c[1]),230,3);
+    // 어둠의 미궁에서는 워프석도 빛나지 않는다(등불만으로 길을 찾는 층).
+    items.push({x:c[0],y:c[1],type:'warp',id:id++,on:false});if(stageId!=='dark')addLight(Math.floor(c[0]),Math.floor(c[1]),230,3);
   }
 }
 /* ---------- 시련의 토템: 활성화하면 웨이브 2파(정예 포함), 모두 처치하면 골드와 능력 선택 ---------- */
@@ -2334,7 +2736,7 @@ function bossType(){
 }
 function genLevel(){
   map.fill(1);seen.fill(0);enemies=[];shots=[];pshots=[];items=[];hazards=[];fxs=[];parts=[];dnums=[];rooms=[];boss=null;shopStock=null;
-  bossFloor=floorN%5===0;stageId=stageOf(floorN);stageWave=0;
+  bossFloor=floorN%5===0;stageId=stageOf(floorN);stageWave=0;if(p&&p.rel)p.rel.ward=false;
   themeI=regionOf(floorN).t;
   const dark=stageId==='dark',target=dark?15:Math.min(12,7+(floorN>>1));
   if(bossFloor){const x=ri(3,MS-15),y=ri(3,MS-15);rooms.push({x,y,w:11,h:11,cx:x+5,cy:y+5});}
@@ -2355,6 +2757,7 @@ function genLevel(){
   if(bossFloor){const r=rooms[0];for(const o of [[2,2],[8,2],[2,8],[8,8]])map[(r.y+o[1])*MS+r.x+o[0]]=2;}
   for(let y=1;y<MS-1;y++)for(let x=1;x<MS-1;x++){const i=y*MS+x;
     if(map[i]===1&&(!map[i+1]||!map[i-1]||!map[i+MS]||!map[i-MS])&&Math.random()<.06)map[i]=2;}
+  const secret=!bossFloor&&floorN>=2&&Math.random()<SECRET_CHANCE?carveSecret():null;
   // 출구(=rooms[0])에서 가장 먼 방에서 시작
   const ex=rooms[0];exitRoom=ex;
   portal={x:ex.cx+.5,y:ex.cy+.5,cx:ex.cx,cy:ex.cy,open:false};
@@ -2394,10 +2797,10 @@ function genLevel(){
   else if(stageId==='arena')n=Math.round(n*.45);
   else if(stageId==='sanctuary')n=0;
   const others=rooms.filter(r=>r!==s&&!(bossFloor&&r===ex));
-  for(let i=0;i<n;i++){const c=freeCell(pick(others));spawnEnemy(pick(pool),c[0],c[1],stageId==='elite'||(stageId!=='horde'&&floorN>=3&&Math.random()<Math.min(.2,.04+floorN*.012)));}
+  for(let i=0;i<n;i++){const c=freeCell(pick(others));spawnEnemy(pick(pool),c[0],c[1],stageId==='elite'||(stageId!=='horde'&&floorN>=3&&Math.random()<Math.min(.2,.04+floorN*.012)*(ascOn(4)?2:1)));}
   if(bossFloor){
     const bt=bossType();boss=spawnEnemy(bt,ex.cx+2.5,ex.cy+.5);
-    const loops=Math.floor((Math.ceil(floorN/5)-1)/3);boss.hp=boss.maxhp=ET[bt].hp*(1+.9*loops)*(bt==='lord'?1.3:1)*ENEMY_HP_MULT;boss.dm=(1+.5*loops)*ENEMY_DMG_MULT;
+    const loops=Math.floor((Math.ceil(floorN/5)-1)/3);boss.hp=boss.maxhp=ET[bt].hp*(1+.9*loops)*(bt==='lord'?1.3:1)*ENEMY_HP_MULT*ascFoeHp()*ascBossHp();boss.dm=(1+.5*loops)*ENEMY_DMG_MULT*ascFoeDmg();
   }
   totalE=n;killsF=0;needK=Math.ceil(n*.7);
   if(stageId==='arena'){stageWave=1;needK=n;}
@@ -2429,6 +2832,8 @@ function genLevel(){
     if(floorN>1&&floorN%3===1){const c=freeCell(pick(inner));items.push({x:c[0],y:c[1],type:'fountain'});addLight(Math.floor(c[0]),Math.floor(c[1]),290,4);}
     if(floorN>=3&&!stageId&&Math.random()<.35){const r=pick(inner);for(let i=0;i<2;i++){const c=freeCell(r);items.push({x:c[0],y:c[1],type:'chest'});}spawnEnemy(pick(pool),r.cx+.5,r.cy+.5,true);}
     if(floorN>=3&&stageId!=='sanctuary')for(const it of items)if(it.type==='chest'&&Math.random()<.15)it.mimic=true;
+    if(floorN>=2&&stageId!=='sanctuary'&&Math.random()<FORGE_CHANCE){const c=freeCell(pick(inner));items.push({x:c[0],y:c[1],type:'anvil'});addLight(Math.floor(c[0]),Math.floor(c[1]),260,3);}
+    if(floorN>=3&&stageId!=='sanctuary'&&stageId!=='arena'&&Math.random()<EVENT_CHANCE)placeEvent(inner);
     if(floorN>=2&&stageId!=='sanctuary'&&stageId!=='arena'&&Math.random()<TOTEM_CHANCE){const c=freeCell(pick(inner));items.push({x:c[0],y:c[1],type:'totem',st:0,wave:0,t:0});addLight(Math.floor(c[0]),Math.floor(c[1]),250,4);}
   }
   // 컨셉 스테이지 보상과 시설
@@ -2441,9 +2846,11 @@ function genLevel(){
   if((stageId==='sanctuary'||stageId==='vault')&&inner.length&&!has('merchant'))placeMerchant([pick(inner),...inner]);
   if(stageId==='sanctuary'&&inner.length){
     if(!has('fountain')){const c=freeCell(pick(inner));items.push({x:c[0],y:c[1],type:'fountain'});addLight(Math.floor(c[0]),Math.floor(c[1]),290,4);}
+    if(!has('anvil')){const c=freeCell(pick(inner));items.push({x:c[0],y:c[1],type:'anvil'});addLight(Math.floor(c[0]),Math.floor(c[1]),260,3);}
     if(!has('altar')){const c=freeCell(pick(inner));items.push({x:c[0],y:c[1],type:'altar'});addLight(Math.floor(c[0]),Math.floor(c[1]),290,4);}
   }
   placeWarps(s,ex);
+  if(secret)items.push({type:'secret',x:secret.dx+.5,y:secret.dy+.5,kind:!has('merchant')&&Math.random()<SECRET_MERCHANT?'merchant':'treasure',sx:secret.sx,sy:secret.sy,sw:secret.sw,sh:secret.sh});
   if(items.some(it=>it.type==='merchant'))shopStock=rollStock();
   flowT=0;
 }
@@ -2621,6 +3028,7 @@ function explode(x,y,rad,dmg,src){
     damageEnemy(e,dmg,'other',true);
     if(!e.dead&&!e.prop&&d>.01){const k=.5/d;moveEnt(e,(e.x-x)*k,(e.y-y)*k);}
   }
+  if(src==='player'||src==='barrel')crackNear(x,y,rad);
   if(src!=='player'){const d=Math.hypot(p.x-x,p.y-y);if(d<rad&&los(x,y,p.x,p.y))hurtPlayer(dmg*.6,src==='barrel'?'폭발통':src==='hazard'?'심연의 군주 화염':'폭탄 도깨비 자폭');}
 }
 function killEnemy(e,by){
@@ -2638,7 +3046,7 @@ function killEnemy(e,by){
   drop(e.x,e.y,'coin',ri(T.gold[0],T.gold[1])*reward);
   const ammoT=()=>{const t=ammoDropType();return t?AMMO[t].item:null;};
   if(Math.random()<(by==='sword'?.6:.14)||e.elite){const a=ammoT();if(a)drop(e.x,e.y,a);}
-  if(Math.random()<(e.elite?HP_DROP.elite:HP_DROP.normal))drop(e.x,e.y,'hp');
+  if(Math.random()<(e.elite?HP_DROP.elite:HP_DROP.normal)*(ascOn(8)?.5:1))drop(e.x,e.y,'hp');
   if(T.boss){
     p.bossKills++;shake=14;glow=2;
     for(let i=0;i<4;i++)drop(e.x,e.y,'coin',ri(10,20));drop(e.x,e.y,'hp');for(const k of ownedAmmo())drop(e.x,e.y,AMMO[k].item);
@@ -2646,6 +3054,9 @@ function killEnemy(e,by){
     shots=[];hazards=[];msg(T.name+' 격파!');
   }
   if(T.split)for(let i=0;i<2;i++){const m=minion(T.split,e.x,e.y);m.hp=m.maxhp=m.maxhp*.6;}
+  if(hasAffix(e,'split'))for(let i=0;i<2;i++){const m=minion(e.type,e.x,e.y);m.hp=m.maxhp=m.maxhp*.5;}
+  if(T.boss||(e.elite&&Math.random()<RELIC_ELITE_CHANCE))dropRelic(e.x,e.y);
+  relicOnKill(e,by);
   if(e.type==='mimic'){for(let i=0;i<3;i++)drop(e.x,e.y,'coin',ri(6,12));drop(e.x,e.y,'hp');
     const miss=[1,2,3,4,5,6,7].filter(i=>!p.has[i]);if(miss.length&&Math.random()<.6)giveWeapon(pick(miss));}
   if(by==='sword'&&p.m.leech>0)heal(p.m.leech);
@@ -2658,7 +3069,10 @@ function damageEnemy(e,d,by,noChain){
     for(const x of enemies){if(x===e||x.dead||x.prop)continue;const dd=Math.hypot(x.x-e.x,x.y-e.y);if(dd<od){od=dd;o=x;}}
     if(o){addFx(o.x,o.y,SP.spark,.4,.45,.15);damageEnemy(o,d*.25*p.m.chain,by,true);}
   }
+  if(by!=='other'&&hasRelic('firstblood')&&!e.prop&&e.hp>=e.maxhp-1e-6)d*=2;
   const crit=by!=='other'&&Math.random()<p.m.crit;if(crit)d*=2;
+  if(e.sh>0){const a=Math.min(e.sh,d);e.sh-=a;d-=a;e.shT=4;
+    if(d<=0){e.flash=.12;wake(e);hitT=.1;addFx(e.x,e.y,SP.spark,.3,.5,.12);sfx('parry');return;}}
   e.hp-=d;e.flash=.12;wake(e);
   const T=ET[e.type];
   if(!T.prop){
@@ -2671,8 +3085,9 @@ function damageEnemy(e,d,by,noChain){
 }
 function hurtPlayer(d,cause='원인 미상'){
   if(p.dashT>0||p.inv>0||state!=='play')return;
-  d*=(1-p.m.armor);
-  p.hp-=d;p.hurt=.45;p.inv=.35;shake=Math.max(shake,5);sfx('hurt');
+  d*=(1-p.m.armor);if(hasRelic('greedcurse'))d*=1.25;
+  p.hp-=d;
+  if(hasRelic('lastward')&&!p.rel.ward&&p.hp>0&&p.hp<p.maxhp*.25){p.rel.ward=true;p.inv=3;relicPush(3,20+floorN,'최후의 수호석이 빛난다 — 3초 무적!');}p.hurt=.45;p.inv=Math.max(p.inv,.35);shake=Math.max(shake,5);sfx('hurt');
   if(p.hp<=0){
     if(p.revive>0){
       p.revive--;p.hp=p.maxhp*.5;p.inv=2.5;msg('불사의 부적이 당신을 되살렸다!');sfx('revive');glow=2;
@@ -2682,7 +3097,7 @@ function hurtPlayer(d,cause='원인 미상'){
   }
 }
 function swordHit(heavy,w){
-  w=w||WEP[0];const range=w.range*p.m.reach*(heavy?1.15:1),arc=w.arc*p.m.reach*(heavy?1.3:1),dmg=w.dmg*p.m.sword*(heavy?1.6:1);
+  w=w||WEP[0];const range=w.range*p.m.reach*(heavy?1.15:1),arc=w.arc*p.m.reach*(heavy?1.3:1),dmg=w.dmg*p.m.sword*(heavy?1.6:1)*forgeMul(Math.max(0,WEP.indexOf(w)));
   let any=false;
   for(const e of enemies.slice()){
     if(e.dead)continue;
@@ -2694,6 +3109,7 @@ function swordHit(heavy,w){
     if(!e.dead&&!e.prop&&!ET[e.type].boss){const k=(w.knock||(heavy?.9:.45))/(d||1);moveEnt(e,dx*k,dy*k);}
   }
   if(any)shake=Math.max(shake,heavy||w.knock>=1?4:1.5);
+  {const ci=crackAhead(range+.25);if(ci>=0)openSecret(ci);}
   for(const s of shots){
     const dx=s.x-p.x,dy=s.y-p.y,d=Math.hypot(dx,dy);if(d>range+.3)continue;
     let da=Math.atan2(dy,dx)-p.a;da=Math.atan2(Math.sin(da),Math.cos(da));
@@ -2725,6 +3141,7 @@ function fireRay(ang,dmg,pierce){
   else addFx(p.x+c*(wd-.08),p.y+s*(wd-.08),SP.spark,.16,sparkLift(wd-.08)+(wd<wall?0:rnd(-.07,.07)),.1);
 }
 function attack(){
+  tutMark('attack');
   const w=WEP[p.w];
   if(w.id==='axe'||w.id==='spear'){
     p.metrics.weaponUses[p.w]++;const axe=w.id==='axe';
@@ -2743,7 +3160,7 @@ function attack(){
     p.shotsFired++;p.mana-=w.mana;p.cd=w.cd/p.m.rate;p.kick=1;p.at=0;p.flash=.08;glow=Math.max(glow,w.glow);sfx('staff');alertNoise(6);
     const offset=Math.max(0,Math.min(.4,castRay(p.x,p.y,p.a,.5)-.01));
     const k=aimSlope();
-    pshots.push({x:p.x+Math.cos(p.a)*offset,y:p.y+Math.sin(p.a)*offset,z:aimZ(k,offset),vx:Math.cos(p.a)*11,vy:Math.sin(p.a)*11,vz:k*11,life:3,dmg:w.dmg*p.m.gun});return;
+    pshots.push({x:p.x+Math.cos(p.a)*offset,y:p.y+Math.sin(p.a)*offset,z:aimZ(k,offset),vx:Math.cos(p.a)*11,vy:Math.sin(p.a)*11,vz:k*11,life:3,dmg:w.dmg*p.m.gun*forgeMul(p.w)});return;
   }
   const cost=w.cost||1;
   if(p.ammo[w.ammo]<cost){
@@ -2756,7 +3173,7 @@ function attack(){
   if(p.w>=1&&p.w<=3)kickGun();
   if(!w.silent){p.flash=.06;glow=Math.max(glow,w.glow||.5);alertNoise(9);}
   if(w.shake)shake=Math.max(shake,w.shake);
-  for(let i=0;i<w.pel;i++)fireRay(p.a+rnd(-w.spread,w.spread),w.dmg*p.m.gun,w.pierce);
+  for(let i=0;i<w.pel;i++)fireRay(p.a+rnd(-w.spread,w.spread),w.dmg*p.m.gun*forgeMul(p.w),w.pierce);
 }
 function setW(i){
   if(!p.has[i])return;
@@ -2860,14 +3277,15 @@ function updEnemy(e,dt){
     if((d<10&&e.los)||d<2.2||(T.ai==='ghost'&&d<8)){wake(e);for(const o of enemies)if(!o.awake&&Math.hypot(o.x-e.x,o.y-e.y)<4)wake(o);}
     else return;
   }
-  e.cd-=dt;
+  e.cd-=dt*(hasAffix(e,'haste')?1.45:1);
+  if(e.affix)eliteAffixTick(e,dt,d);
   if(e.type==='bat')e.anim+=dt;
-  const sm=(e.slow>0?.55:1);
+  const sm=(e.slow>0?.55:1)*(hasAffix(e,'haste')?1.4:1);
   if(e.chT>0){
     const startX=e.x,startY=e.y;
     e.chT-=dt;moveEnt(e,e.cvx*9*dt,e.cvy*9*dt);
     advanceEnemyStride(e,startX,startY,9);
-    if(d<e.r+.7&&!e.chHit){e.chHit=true;hurtPlayer(T.dmg*1.2*e.dm,T.name+' 돌진');}
+    if(d<e.r+.7&&!e.chHit){e.chHit=true;const hp0=p.hp;hurtPlayer(T.dmg*1.2*e.dm,(e.affix?eliteName(e):T.name)+' 돌진');if(hasAffix(e,'vamp')&&p.hp<hp0)e.hp=Math.min(e.maxhp,e.hp+(hp0-p.hp)*2);}
     // 슬라임 왕: 돌진이 끝나면 예고 후 사방으로 점액탄을 뿌린다.
     if(e.chT<=0&&T.ai==='kslime'){e.wind=RING_WIND;e.wk='ring';}
     // 용광로 대장장이: 돌진한 자리마다 불씨가 남아 잠시 뒤 터진다.
@@ -2877,7 +3295,7 @@ function updEnemy(e,dt){
   if(e.wind>0){
     e.wind-=dt;
     if(e.wind<=0){
-      if(e.wk==='melee'){if(d<e.r+1.15){hurtPlayer(T.dmg*e.dm,T.name+' 근접 공격');if(p.m.thorns>0&&state==='play')damageEnemy(e,15*p.m.thorns,'other',true);}}
+      if(e.wk==='melee'){if(d<e.r+1.15){const hp0=p.hp;hurtPlayer(T.dmg*e.dm,(e.affix?eliteName(e):T.name)+' 근접 공격');if(hasAffix(e,'vamp')&&p.hp<hp0)e.hp=Math.min(e.maxhp,e.hp+(hp0-p.hp)*2);if(p.m.thorns>0&&state==='play')damageEnemy(e,15*p.m.thorns,'other',true);}}
       else if(e.wk==='shot'){
         const a=Math.atan2(dy,dx);
         if(T.ai==='lich'||T.fan){for(let i=-1;i<=1;i++)enemyShot(e,a+i*(T.fan?.2:.14),T.dmg*e.dm,SP[T.shot],T.shotSpd);}
@@ -3013,10 +3431,8 @@ function updEnemy(e,dt){
 }
 
 /* ---------- 업데이트 ---------- */
+// 이동·공격·대시는 첫 판 안내 카드가 알려 주므로, 여기에는 그 뒤에 필요한 목표 힌트만 남긴다.
 const HINTS=[
-  [1,()=>['forward','left','back','right'].map(action=>bindingLabel(action,true)).join(' ')+' 키로 이동하고 마우스로 둘러보세요'],
-  [6,()=>'좌클릭: 검 휘두르기 — 연속으로 치면 3타째가 강력합니다'],
-  [12,()=>bindingLabel('dash')+' 키로 대시하세요. 대시 중에는 무적입니다.'],
   [19,()=>'상자를 찾아 총을 얻으세요. 미니맵에 노란 점으로 표시됩니다'],
   [27,()=>'적의 70%를 처치하면 포탈이 열립니다']
 ];
@@ -3067,6 +3483,7 @@ function movePlayerFrame(dt){
   if(dashTime>0){
     const from=1-p.dashT/DASH_SECONDS;
     p.dashT=Math.max(0,p.dashT-dashTime);
+    if(p.dashT<=0&&hasRelic('dashwave'))relicPush(2.2,25+floorN,'');
     const distance=dashDistanceAt(1-p.dashT/DASH_SECONDS)-dashDistanceAt(from);
     movePlayer(p.ddx*distance,p.ddy*distance);
     const follow=-Math.expm1(-response*dashTime);
@@ -3107,7 +3524,7 @@ function update(dt){
   updateGunMotion(dt);
   if(p.m.regen>0)heal(p.m.regen*.7*dt);
   p.mana=Math.min(100,p.mana+6*p.m.ammo*dt);
-  p.shockCd-=dt;tickBuffs(dt);if(p.warpCd>0)p.warpCd=Math.max(0,p.warpCd-dt);
+  p.shockCd-=dt;tickBuffs(dt);relicTick(dt);if(p.warpCd>0)p.warpCd=Math.max(0,p.warpCd-dt);
   if(shockReq){shockReq=false;
     if(p.m.shock>0&&p.shockCd<=0){
       p.shockCd=Math.max(4,11-p.m.shock);sfx('boom');p.shockFx=.3;shake=6;alertNoise(6);
@@ -3117,6 +3534,7 @@ function update(dt){
         if(!e.dead&&!e.prop&&!ET[e.type].boss)for(let i=0;i<4;i++)moveEnt(e,dx/d*.3,dy/d*.3);
       }
       for(const s2 of shots)if(Math.hypot(s2.x-p.x,s2.y-p.y)<3.6)s2.life=0;
+      crackNear(p.x,p.y,3.2);
     }
   }
   if(p.shockFx>0)p.shockFx-=dt;
@@ -3139,6 +3557,7 @@ function update(dt){
   flowT-=dt;if(flowT<=0){flowT=.25;bfs(Math.floor(p.x),Math.floor(p.y));}
   // 적
   for(const e of enemies.slice()){if(!e.dead)updEnemy(e,dt);if(state!=='play')return;}
+  allyTick(dt);tutTick(dt);
   for(let i=0;i<enemies.length;i++){const a=enemies[i];if(a.dead||!a.awake||a.prop||ET[a.type].ai==='ghost')continue;
     for(let j=i+1;j<enemies.length;j++){const b=enemies[j];if(b.dead||!b.awake||b.prop||ET[b.type].ai==='ghost')continue;
       const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),m=a.r+b.r;
@@ -3170,7 +3589,7 @@ function update(dt){
   if(enemies.some(e=>e.dead))enemies=enemies.filter(e=>!e.dead);
   if(state!=='play')return;
   // 아이템
-  prompt='';
+  const tutE=eReq;prompt='';
   for(const it of items){
     const dx=p.x-it.x,dy=p.y-it.y,d=Math.hypot(dx,dy);
     if(it.type==='chest'){
@@ -3185,6 +3604,14 @@ function update(dt){
           if(Math.hypot(e.x-it.x,e.y-it.y)<.45){e.spkU=p.time+1;damageEnemy(e,14,'other',true);}}
       }
       continue;}
+    if(it.type==='anvil'){if(d<1.4){prompt=forgePrompt();if(eReq){eReq=false;forgeUse(it);}}continue;}
+    if(it.type==='secret'||it.type==='cursedOpen'||it.type==='cageOpen')continue;
+    if(it.type==='gambler'){if(d<1.4){prompt=gamblePrompt(it);if(eReq){eReq=false;gamble(it);}}continue;}
+    if(it.type==='cursed'){if(d<1.4){prompt=ikey()+'저주받은 상자 — 열면 큰 보상과 함께 정예가 습격한다';if(eReq){eReq=false;openCursed(it);}}continue;}
+    if(it.type==='captive'){if(d<1.4){prompt=p.ally?'갇힌 포로 — 이미 동료가 함께 있어 더 데려갈 수 없다':ikey()+'갇힌 포로 — 풀어 주면 다음 층까지 함께 싸운다';if(eReq&&!p.ally){eReq=false;freeCaptive(it);}}continue;}
+    if(it.type==='relic'){const R=RELICS[it.id];
+      if(d<1.3){prompt='['+bindingLabel('interact',true)+'] '+(R.curse?'저주 유물':'유물')+' '+R.n+' — '+R.d;if(eReq){eReq=false;takeRelic(it);}}
+      continue;}
     if(it.type==='warp'){
       if(!it.on&&d<1.6){it.on=true;sfx('warp');spawnParts(it.x,it.y,.6,PART.b,8,1.5);msg('워프석 활성화 — '+warpName(it));saveRun();}
       if(it.on&&d<1.4){const dest=nextWarp(it);
@@ -3193,12 +3620,12 @@ function update(dt){
       continue;}
     if(it.type==='totem'){if(it.st===0&&d<1.4){prompt=activeTotem()?'다른 토템의 시련이 진행 중이다':'['+bindingLabel('interact',true)+'] 시련의 토템 — 깨우면 몬스터 '+TOTEM_WAVES+'파가 몰려온다 (보상: 골드·능력)';if(eReq&&!activeTotem()){eReq=false;activateTotem(it);}}continue;}
     if(it.type==='altar'){if(d<1.4){const cost=Math.ceil(p.maxhp*.25);prompt='['+bindingLabel('interact',true)+'] 피의 제단 — 체력 '+cost+'을 바치고 능력 획득';if(eReq){eReq=false;useAltar(it,cost);}}continue;}
-    if(it.type==='fountain'){if(d<1.4){prompt='['+bindingLabel('interact',true)+'] 맑은 샘 — 체력 회복';if(eReq){eReq=false;if(p.hp<p.maxhp){heal(p.maxhp*.5);it.type='fountainDry';msg('샘물이 상처를 씻어낸다');sfx('fountain');saveRun();}else msg('체력이 가득하다');}}continue;}
-    if(it.type==='merchant'){if(d<1.5)prompt='떠돌이 상인 — 보따리 위 물건을 바라보고 ['+bindingLabel('interact',true)+'] 키로 구매';continue;}
+    if(it.type==='fountain'){if(d<1.4){prompt='['+bindingLabel('interact',true)+'] 맑은 샘 — 체력 회복';if(eReq){eReq=false;if(p.hp<p.maxhp){heal(p.maxhp*(hasRelic('bloodpact')?.25:.5));it.type='fountainDry';msg('샘물이 상처를 씻어낸다');sfx('fountain');saveRun();}else msg('체력이 가득하다');}}continue;}
+    if(it.type==='merchant'){if(d<1.5)prompt=(it.rare?'희귀 상인':'떠돌이 상인')+' — 보따리 위 물건을 바라보고 ['+bindingLabel('interact',true)+'] 키로 구매';continue;}
     if(d<1.8*(1+p.m.magnet)&&d>.05&&(it.type!=='hp'||p.hp<p.maxhp)){it.x+=dx/d*5*dt;it.y+=dy/d*5*dt;}
     if(d<.55){
-      if(it.type==='coin'){p.gold+=Math.round(it.val*p.m.gold);sfx('coin');it.got=true;}
-      else if(it.type==='hp'){if(p.hp<p.maxhp){heal(HP_POTION);msg('체력 +'+HP_POTION);sfx('pick');it.got=true;}}
+      if(it.type==='coin'){p.gold+=Math.round(it.val*p.m.gold*(ascOn(9)?.75:1));sfx('coin');it.got=true;if(hasRelic('goldtooth'))heal(2);}
+      else if(it.type==='hp'){if(p.hp<p.maxhp){const n=Math.round(heal(hasRelic('bloodpact')?Math.ceil(HP_POTION/2):HP_POTION));msg('체력 +'+n);sfx('pick');it.got=true;}}
       else if(AMMO_ITEM[it.type]){const k=AMMO_ITEM[it.type];if(p.ammo[k]<AMAX[k]){const n=Math.max(1,Math.round(AMMO[k].pick*p.m.ammo));p.ammo[k]=Math.min(AMAX[k],p.ammo[k]+n);msg(AMMO[k].n+' +'+n);sfx('pick');it.got=true;}}
     }
   }
@@ -3206,11 +3633,13 @@ function update(dt){
   {const i=aimedStock();if(i>=0){const it=shopStock[i],block=shopBlock(it);
     prompt=block?it.n+' — '+block:'['+bindingLabel('interact',true)+'] '+it.n+' 구매 · '+it.cost+'골드'+(p.gold<it.cost?' (부족)':'')+' — '+stockDesc(it);
     if(eReq){eReq=false;buyStock(i);}}}
+  if(!prompt&&crackAhead(1.5)>=0)prompt='금 간 벽 — 근접 무기로 내리치거나 충격파·폭발로 부술 수 있다';
   // 포탈
   if(Math.hypot(p.x-portal.x,p.y-portal.y)<1.1){
     if(portal.open){prompt='['+bindingLabel('interact',true)+'] 다음 층으로 내려가기';if(eReq){eReq=false;enterPortal();return;}}
     else prompt=bossFloor?'봉인됨 — 보스를 쓰러뜨려라':'봉인됨 — 적을 '+(needK-killsF)+'마리 더 처치하라';
   }
+  if(tutE&&prompt[0]==='[')tutMark('interact');
   eReq=false;
   // 효과
   for(const f2 of fxs)f2.t-=dt;
@@ -3304,9 +3733,15 @@ function render3D(){
   add(portal.x,portal.y,portal.open?SP.portal:SP.portalLocked,.9+(portal.open?Math.sin(pt*4)*.04:0),.05,0,portal.open);
   for(const it of items){
     if(it.type==='chest'||it.type==='chestOpen')add(it.x,it.y,SP[it.type],.5,0,0,false);
-    else if(it.type==='merchant'){add(it.x,it.y,SP.merchant,.85,0,0,false);if(it.rx!==undefined&&shopStock)shopStock.forEach((st,i)=>{if(st.sold)return;const [x,y]=stockPos(it,i);add(x,y,shopTex(st.kind,st.art),.34,.02,0,false,1,150);});}
+    else if(it.type==='merchant'){add(it.x,it.y,SP.merchant,.85,0,0,false);if(it.rx!==undefined&&shopStock)shopStock.forEach((st,i)=>{if(st.sold)return;const [x,y]=stockPos(it,i);if(st.kind==='relic')add(x,y,RELICS[st.art]&&RELICS[st.art].curse?SP.relicCurse:SP.relic,.3,.04,0,true);else add(x,y,shopTex(st.kind,st.art),.34,.02,0,false,1,150);});}
     else if(it.type==='spike')add(it.x,it.y,it.up===2?SP.spikeUp:it.up===1?SP.spikeMid:SP.spikeDown,.55,0,0,false);
     else if(it.type==='altar'||it.type==='altarUsed'||it.type==='fountain'||it.type==='fountainDry')add(it.x,it.y,SP[it.type],.82,0,0,false);
+    else if(it.type==='anvil')add(it.x,it.y,SP.anvil,.7,0,0,false);
+    else if(it.type==='secret'){}
+    else if(it.type==='gambler')add(it.x,it.y,SP.gambler,.8,0,0,false);
+    else if(it.type==='cursed'||it.type==='cursedOpen')add(it.x,it.y,SP[it.type],.56,0,0,it.type==='cursed'&&Math.sin(pt*3)>.6);
+    else if(it.type==='captive'||it.type==='cageOpen')add(it.x,it.y,SP[it.type],.9,0,0,false);
+    else if(it.type==='relic')add(it.x,it.y,RELICS[it.id]&&RELICS[it.id].curse?SP.relicCurse:SP.relic,.42,.06+Math.abs(Math.sin(pt*2.4+it.x))*.06,0,true);
     else if(it.type==='warp')add(it.x,it.y,SP[it.on?'warpOn':'warp'],.9,0,0,it.on);
     else if(it.type==='totem')add(it.x,it.y,SP[it.st===1?'totemOn':it.st===2?'totemUsed':'totem'],.95,0,0,it.st===1);
     else add(it.x,it.y,SP[it.type],it.type==='coin'?.2:.28,.03+Math.abs(Math.sin(pt*3+it.x*7))*.05,0,it.type==='coin');
@@ -3343,6 +3778,7 @@ function render3D(){
       add(e.x,e.y,cue,size,cueLift,0,true);
     }
   }
+  if(p.ally){add(p.ally.x,p.ally.y,SP.shadow,.5,0,6,false);add(p.ally.x,p.ally.y,p.ally.sh>0?SP.allyShoot:SP.ally,.66,0,0,false,1,120);}
   for(const s of shots)add(s.x,s.y,s.tex,s.tex===SP.arrow?.14:.3,.36,0,true);
   for(const s of pshots)add(s.x,s.y,SP.fire,.35,(s.z===undefined?.5:s.z)-.175,0,true);
   for(const h of hazards)add(h.x,h.y,SP.mark,h.rad*2*(.8+.2*Math.sin(pt*18)),0,0,true);
@@ -4104,16 +4540,20 @@ function drawMiniMap(g){
   }
   const dot2=(x,y,c,r)=>{if(x<x0+.5||y<y0+.5||x>x1+.5||y>y1+.5)return;R(g,ox+(x-x0)*S-r,oy+(y-y0)*S-r,r*2,r*2,c);};
   for(const it of items){const sn=seen[Math.floor(it.y)*MS+Math.floor(it.x)];
+    if(it.type==='anvil'&&sn)dot2(it.x,it.y,'#d98a63',big?2:1.4);
+    if((it.type==='gambler'||it.type==='cursed'||it.type==='captive')&&sn)dot2(it.x,it.y,it.type==='gambler'?'#e0c27e':it.type==='cursed'?'#b06ad8':'#91cabc',big?2:1.4);
+    if(it.type==='relic'&&sn)dot2(it.x,it.y,'#ffd27a',big?2.2:1.6);
     if(it.type==='warp'&&sn)dot2(it.x,it.y,it.on?'#a8dcff':'#5f7a8c',big?2:1.4);
     if(it.type==='totem'&&it.st!==2&&sn)dot2(it.x,it.y,it.st===1?'#e2593c':'#b99ad8',big?1.8:1.3);
     if((it.type==='altar'||it.type==='fountain')&&sn)dot2(it.x,it.y,it.type==='altar'?'#ba6553':'#a9d6cc',big?1.8:1.3);
     if(it.type==='chest'&&sn)dot2(it.x,it.y,'#e5c78a',big?1.8:1.2);else if(it.type==='merchant'&&sn)dot2(it.x,it.y,'#78b9b0',big?2:1.5);}
   if(seen[portal.cy*MS+portal.cx]||portal.open)dot2(portal.x,portal.y,portal.open?'#a2e4d5':'#b77170',big?2.5:1.8);
+  if(p.ally)dot2(p.ally.x,p.ally.y,'#8fd18b',big?2:1.4);
   for(const e of enemies)if(e.awake&&!e.dead&&!e.prop)dot2(e.x,e.y,ET[e.type].boss?'#e5a662':(e.elite?'#dcc27a':'#ce6153'),ET[e.type].boss?2:1.2);
   g.save();g.translate(ox+(p.x-x0)*S,oy+(p.y-y0)*S);g.rotate(p.a);P(g,[4,0,-2.5,-2.5,-1.5,0,-2.5,2.5],'#f4ead1');g.restore();
   if(big){
     g.textAlign='center';hudText(g,'지하 '+floorN+'층  /  '+floorLabel(),VW/2,12,'#d2c6ab',9,true);
-    hudText(g,'금빛 보물  ·  청록 상인 / 포탈  ·  하늘빛 워프석  ·  붉은빛 적',VW/2,266,'#b59b67',7);g.textAlign='left';
+    hudText(g,'금빛 보물  ·  청록 상인 / 포탈  ·  하늘빛 워프석  ·  초록 동료  ·  붉은빛 적',VW/2,266,'#b59b67',7);g.textAlign='left';
     hudText(g,'일시정지',VW-105,240,'#d2c6ab',8,true);
     hudText(g,bindingLabel('map',true)+' 키로 닫고 계속',VW-105,253,'#91cabc',7);
   }
@@ -4149,8 +4589,10 @@ function getOwnedUpgrades(){
 }
 function renderPauseAbilities(){
   const owned=getOwnedUpgrades();
-  $('pauseAbilityCount').textContent='LV '+p.lv+' · '+owned.length+'종';
-  $('pauseAbilityList').innerHTML=owned.length?owned.map(u=>{
+  const relics=(p.relics||[]).filter(id=>RELICS[id]);
+  $('pauseAbilityCount').textContent='LV '+p.lv+' · '+owned.length+'종'+(relics.length?' · 유물 '+relics.length:'');
+  const relicHtml=relics.map(id=>{const R=RELICS[id];return '<article class="pause-ability relic'+(R.curse?' curse':'')+'"><header><h4>'+R.n+'</h4><span class="rank">'+(R.curse?'저주 유물':'유물')+'</span></header><p>'+R.d+'</p></article>';}).join('');
+  $('pauseAbilityList').innerHTML=owned.length||relics.length?relicHtml+owned.map(u=>{
     const rank=u.kind==='consumable'?u.level+'회 사용':('Lv.'+u.level+(u.max?' / '+u.max:''));
     return '<article class="pause-ability '+u.kind+'"><header><h4>'+u.name+'</h4><span class="rank">'+rank+'</span></header><p>'+u.effect+'</p></article>';
   }).join(''):'<p class="ability-empty">아직 획득한 능력이 없습니다<span>레벨 업 보상이나 상인의 비전서로 능력을 얻으세요.</span></p>';
@@ -4179,7 +4621,7 @@ function renderWeaponMenu(){
     const w=WEP[i],ang=-Math.PI/2+i*TAU/WEP.length,button=document.createElement('button');
     button.type='button';button.disabled=!p.has[i];button.tabIndex=-1;
     button.style.left=(50+34*Math.cos(ang)).toFixed(2)+'%';button.style.top=(50+34*Math.sin(ang)).toFixed(2)+'%';
-    button.innerHTML=shopArt('weapon',w.id)+'<strong>'+w.name+'</strong><small>'+weaponResource(i,true)+'</small>';
+    button.innerHTML=shopArt('weapon',w.id)+'<strong>'+wName(i)+'</strong><small>'+weaponResource(i,true)+'</small>';
     button.addEventListener('click',()=>selectWeapon(i));box.appendChild(button);
   }
   updateWheel();
@@ -4190,7 +4632,7 @@ function updateWheel(){
   const items=$('weaponCards').children;
   for(let i=0;i<items.length;i++)items[i].className='wheel-item'+(p.has[i]?'':' locked')+(i===p.w?' current':'')+(i===wheelAim?' aim':'')+(weaponEmpty(i)?' empty':'');
   const shown=wheelAim>=0?wheelAim:p.w;
-  $('wheelName').textContent=WEP[shown].name;
+  $('wheelName').textContent=wName(shown);
   $('wheelInfo').textContent=wheelAim<0?'현재 장착 · '+weaponResource(p.w,true):sel>=0?weaponResource(sel)+(weaponEmpty(sel)?' · 부족':''):'미획득 · 상자와 상인에게서 획득';
   const ptr=$('wheelPointer');
   if(wheelAim>=0){ptr.style.opacity='1';ptr.style.transform='rotate('+(Math.atan2(wheelY,wheelX)*180/Math.PI+90).toFixed(1)+'deg) translateY(calc(-1 * var(--hub)))';}
@@ -4223,7 +4665,7 @@ function closeInfoView(){
 }
 function toggleInfoView(next){
   if(infoView===next){closeInfoView();return;}
-  clearInput(true,next==='weapons');infoView=next;show('pause',false);
+  clearInput(true,next==='weapons');infoView=next;show('pause',false);if(next==='weapons')tutMark('wheel');
   if(next==='weapons'){
     // 휠은 마우스 이동량으로 고르므로 포인터 잠금을 유지한다.
     wheelMoved=false;
@@ -4271,7 +4713,9 @@ function drawHUD(g){
   for(const e of enemies){if(e.dead||e.prop||!e.awake||!(e.elite||e.hp<e.maxhp)||ET[e.type].boss)continue;
     const T=ET[e.type],q=project(e.x,e.y,(T.lift||0)+T.scale*(e.elite?1.25:1)+.08);if(!q||q.d>9)continue;
     const w=clamp(36/q.d,6,26);g.fillStyle='rgba(0,0,0,.6)';g.fillRect(q.x-w/2-.5,q.y-1.5,w+1,3);
-    g.fillStyle=e.elite?'#ffd24a':'#e0453a';g.fillRect(q.x-w/2,q.y-1,w*clamp(e.hp/e.maxhp,0,1),2);}
+    g.fillStyle=e.elite?'#ffd24a':'#e0453a';g.fillRect(q.x-w/2,q.y-1,w*clamp(e.hp/e.maxhp,0,1),2);
+    if(e.shMax&&e.sh>0){g.fillStyle='#8fd0ff';g.fillRect(q.x-w/2,q.y-2.6,w*clamp(e.sh/e.shMax,0,1),1.2);}
+    if(e.affix&&q.d<7){g.textAlign='center';hudText(g,e.affix.map(a=>AFFIX[a].n).join(' · '),q.x,q.y-4,AFFIX[e.affix[0]].c,5,true);}}
   // 데미지 숫자
   g.textAlign='center';
   for(const n of dnums){const q=project(n.x,n.y,n.z);if(!q)continue;
@@ -4294,6 +4738,7 @@ function drawHUD(g){
   hudText(g,objectiveText(),26,40,portal.open?'#91cabc':'#d2c6ab',8);
   // 포탈 나침반
   hudText(g,'[ESC] 획득한 능력',16,60,'#a3b7a8',7);
+  if(p.asc){g.textAlign='right';hudText(g,ascText(p.asc),137,60,'#e27b68',7,true);g.textAlign='left';}
   });
   if(portal.open)hudZone(g,240,35,()=>{
     let da=Math.atan2(portal.y-p.y,portal.x-p.x)-p.a;da=Math.atan2(Math.sin(da),Math.cos(da));
@@ -4323,7 +4768,7 @@ function drawHUD(g){
   hudZone(g,472,264,()=>{
   // 우하단: 현재 무기. 무기 전환은 Tab 무기 휠로 안내한다.
   const w=WEP[p.w];hudFrame(g,317,225,155,39);
-  g.textAlign='left';hudText(g,w.name,325,239,'#e3d8bd',11,true);
+  g.textAlign='left';hudText(g,wName(p.w),325,239,forgeLv(p.w)?'#ffd27a':'#e3d8bd',11,true);
   g.textAlign='right';hudText(g,bindingLabel('weapons',true)+' 선택',463,237,'#a3b7a8',7);
   if(w.melee)hudText(g,p.w===0&&p.comboT>0?'콤보 '+(p.combo+1)+' / 3':'근접  /  탄약 불필요',463,256,'#91cabc',8,true);
   else if(w.mana)hudText(g,'마나 '+Math.floor(p.mana),463,256,p.mana>=w.mana?'#e5a662':'#e27b68',10,true);
@@ -4334,6 +4779,7 @@ function drawHUD(g){
     hudFrame(g,156,7,168,24);R(g,163,23,154,3,'#382725');R(g,163,23,154*clamp(boss.hp/boss.maxhp,0,1),3,'#ba6553');
     g.textAlign='center';hudText(g,ET[boss.type].name,240,18,'#e0c6a6',8,true);
   },cx);
+  drawTut(g,cx);
   // 메시지
   g.textAlign='center';g.font='bold 9px '+FONT;
   hudZone(g,240,200,()=>{for(let i=0;i<msgs.length;i++){const m=msgs[i];g.globalAlpha=clamp(m.life,0,1);hudText(g,m.t,240,197-(msgs.length-1-i)*12,'#e4d9c1',9,true);}},cx);
@@ -4389,6 +4835,16 @@ function validateRun(raw){
   if(pl.shotsFired===undefined)pl.shotsFired=0;
   ok(validRunMetrics(pl.metrics),'원정 통계');
   if(pl.warpCd===undefined)pl.warpCd=0; // 워프석 이전 저장
+  if(pl.ally===undefined)pl.ally=null; // 동료 이전 저장
+  ok(pl.ally===null||(obj(pl.ally)&&point(pl.ally)&&integer(pl.ally.left,0,1)&&num(pl.ally.cd,-10,10)&&num(pl.ally.sh,0,1)),'동료');
+  if(pl.asc===undefined)pl.asc=0; // 심연 단계 이전 저장
+  ok(Number.isInteger(pl.asc)&&pl.asc>=0&&pl.asc<=ASC_MAX,'심연 단계');
+  if(pl.wlv===undefined)pl.wlv=WEP.map(()=>0); // 무기 강화 이전 저장
+  ok(Array.isArray(pl.wlv)&&pl.wlv.length===WEP.length&&pl.wlv.every(v=>Number.isInteger(v)&&v>=0&&v<=FORGE_MAX),'무기 강화');
+  if(pl.relics===undefined)pl.relics=[]; // 유물 이전 저장
+  if(pl.rel===undefined)pl.rel={storm:10,rush:0,berserk:false,ward:false};
+  ok(Array.isArray(pl.relics)&&pl.relics.length<=Object.keys(RELICS).length&&new Set(pl.relics).size===pl.relics.length&&pl.relics.every(id=>Object.prototype.hasOwnProperty.call(RELICS,id)),'유물 목록');
+  ok(obj(pl.rel)&&num(pl.rel.storm,-1,10)&&num(pl.rel.rush,0,3)&&typeof pl.rel.berserk==='boolean'&&typeof pl.rel.ward==='boolean','유물 상태');
   // 총들이 탄환을 함께 쓰던 저장: 그 탄환을 권총·기관단총(그대로)·석궁(3발당 볼트 1개)에 나눠 준다.
   if(obj(pl.ammo)&&pl.ammo.m===undefined&&pl.ammo.c===undefined&&Array.isArray(pl.has)){
     const old=num(pl.ammo.b,0,1e6)?pl.ammo.b:0;
@@ -4414,7 +4870,7 @@ function validateRun(raw){
   ok(Object.keys(AMMO).every(k=>num(pl.ammo[k],0,AMAX[k]))&&pl.m.rate>0&&pl.m.spd>0&&pl.m.dash>0&&pl.m.armor>=0&&pl.m.armor<1,'전투 수치');
   for(const id of ['chain','thorns','regen','shock','orbit','frost'])ok(integer(pl.m[id],0,UPG.find(u=>u.id===id).max||99),'능력 수치');
   ok(obj(pl.ups),'능력');for(const [id,n] of Object.entries(pl.ups)){const u=UPG.find(u=>u.id===id);ok(u&&integer(n,0,u.max||99),'능력 단계');}
-  for(const [key,max] of [['map',3],['seen',1],['light',65535]])ok(Array.isArray(d[key])&&d[key].length===MS*MS&&d[key].every(v=>integer(v,0,max)),'지도 '+key);
+  for(const [key,max] of [['map',4],['seen',1],['light',65535]])ok(Array.isArray(d[key])&&d[key].length===MS*MS&&d[key].every(v=>integer(v,0,max)),'지도 '+key);
   for(let i=0;i<MS;i++)ok(d.map[i]>0&&d.map[(MS-1)*MS+i]>0&&d.map[i*MS]>0&&d.map[i*MS+MS-1]>0,'지도 경계');
   for(const x of [pl.x-pl.r,pl.x+pl.r])for(const y of [pl.y-pl.r,pl.y+pl.r])ok(d.map[Math.floor(y)*MS+Math.floor(x)]===0,'플레이어 위치');
   ok(list(d.rooms,50)&&d.rooms.length>=2&&integer(d.exitRoom,0,d.rooms.length-1),'방 정보');
@@ -4423,6 +4879,8 @@ function validateRun(raw){
     for(const k of ['r','hp','maxhp','dm','cd','cd2','cd3','cd4','cd5','wind','flash','losT','strafe','ph','anim','slow','orbT','chT','cvx','cvy','spn'])ok(num(e[k]),'적 수치 '+k);
     for(const k of ['awake','los','dead','chHit','elite','prop','mv'])ok(typeof e[k]==='boolean','적 상태');
     ok(e.totem===undefined||typeof e.totem==='boolean','토템 적');
+    ok(e.affix===undefined||(Array.isArray(e.affix)&&e.affix.length<=2&&e.affix.every(a=>Object.prototype.hasOwnProperty.call(AFFIX,a))),'정예 특성');
+    ok(e.shMax===undefined||(num(e.shMax,0,1e9)&&num(e.sh,0,e.shMax+1e-6)&&num(e.shT,-1,10)),'보호막');
     ok(num(e.r,.01,.6)&&e.maxhp>0&&e.hp<=e.maxhp&&typeof e.wk==='string','적 체력');};
   ok(list(d.enemies,1000),'적 목록');d.enemies.forEach(enemy);
   ok(integer(d.bossIndex,-1,d.enemies.length-1),'보스 참조');
@@ -4436,7 +4894,7 @@ function validateRun(raw){
       if(textured&&s.source!==undefined)ok(typeof s.source==='string'&&Object.prototype.hasOwnProperty.call(ET,s.source),'투사체 발사자');
     }
   }
-  ok(list(d.items,2000),'아이템 목록');for(const it of d.items)ok(point(it)&&['coin','hp','ammoB','ammoS','ammoM','ammoC','chest','chestOpen','merchant','spike','altar','altarUsed','fountain','fountainDry','totem','warp'].includes(it.type)&&(it.type!=='warp'||(integer(it.id,0,WARP_MAX-1)&&typeof it.on==='boolean'))&&(it.type!=='totem'||(integer(it.st,0,2)&&integer(it.wave,0,TOTEM_WAVES)&&num(it.t,-1,5)))&&(it.type!=='coin'||num(it.val,0,1e9))&&(it.type!=='spike'||(num(it.ph,0,3)&&num(it.hitC)&&integer(it.up,0,2)))&&(it.mimic===undefined||typeof it.mimic==='boolean')&&(it.type!=='merchant'||it.rx===undefined||(num(it.rx,0,MS)&&num(it.ry,0,MS))),'아이템');
+  ok(list(d.items,2000),'아이템 목록');for(const it of d.items)ok(point(it)&&['coin','hp','ammoB','ammoS','ammoM','ammoC','chest','chestOpen','merchant','spike','altar','altarUsed','fountain','fountainDry','totem','warp','relic','anvil','secret','gambler','cursed','cursedOpen','captive','cageOpen'].includes(it.type)&&(it.type!=='secret'||(['merchant','treasure'].includes(it.kind)&&['sx','sy','sw','sh'].every(k=>integer(it[k],1,MS-2))))&&(it.type!=='gambler'||integer(it.n,0,GAMBLE_MAX))&&(it.rare===undefined||typeof it.rare==='boolean')&&(it.type!=='relic'||Object.prototype.hasOwnProperty.call(RELICS,it.id))&&(it.type!=='warp'||(integer(it.id,0,WARP_MAX-1)&&typeof it.on==='boolean'))&&(it.type!=='totem'||(integer(it.st,0,2)&&integer(it.wave,0,TOTEM_WAVES)&&num(it.t,-1,5)))&&(it.type!=='coin'||num(it.val,0,1e9))&&(it.type!=='spike'||(num(it.ph,0,3)&&num(it.hitC)&&integer(it.up,0,2)))&&(it.mimic===undefined||typeof it.mimic==='boolean')&&(it.type!=='merchant'||it.rx===undefined||(num(it.rx,0,MS)&&num(it.ry,0,MS))),'아이템');
   if(d.hazards===undefined)d.hazards=[];
   ok(list(d.hazards,50)&&d.hazards.every(h=>point(h)&&num(h.t,0,10)&&num(h.rad,0,5)&&num(h.dmg,0,1e6)),'바닥 위험');
   ok(point(d.portal)&&integer(d.portal.cx,0,MS-1)&&integer(d.portal.cy,0,MS-1)&&typeof d.portal.open==='boolean'&&d.map[d.portal.cy*MS+d.portal.cx]===0,'포탈');
@@ -4450,7 +4908,7 @@ function validateRun(raw){
   if(d.mode==='upgrade')ok(d.choices.length>0,'대기 중인 선택');
   ok(d.stock===null||list(d.stock,12),'상점 재고');
   if(d.stock)for(const it of d.stock){
-    ok(obj(it)&&['heal','ammo','weapon','essence','tome','goods'].includes(it.kind)&&(it.kind!=='goods'||Object.prototype.hasOwnProperty.call(GOODS,it.art))&&integer(it.cost,0,1e9)&&typeof it.sold==='boolean','상품');
+    ok(obj(it)&&['heal','ammo','weapon','essence','tome','goods','relic'].includes(it.kind)&&(it.kind!=='goods'||Object.prototype.hasOwnProperty.call(GOODS,it.art))&&(it.kind!=='relic'||Object.prototype.hasOwnProperty.call(RELICS,it.art))&&integer(it.cost,0,1e9)&&typeof it.sold==='boolean','상품');
     if(it.kind==='weapon')ok(WEP.some((w,i)=>i>0&&w.id===it.art),'상품 무기');
     if(it.kind==='tome')ok(UPG.some(u=>u.id===it.art),'상품 능력');
   }
@@ -4509,24 +4967,35 @@ function restoreStock(it){
   else if(it.kind==='weapon'){const i=WEP.findIndex(w=>w.id===it.art);Object.assign(entry,{n:WEP[i].name,d:'새 무기를 얻는다',f:()=>giveWeapon(i)});}
   else if(it.kind==='essence')Object.assign(entry,{n:'생명의 정수',d:'최대 체력 +15',f:()=>{p.maxhp+=15;heal(15);}});
   else if(it.kind==='goods')return goodsEntry(it.art,it.cost,it.sold);
+  else if(it.kind==='relic'){const R=RELICS[it.art];Object.assign(entry,{n:'유물: '+R.n,d:R.d,f:()=>{if(p.relics.includes(it.art))return;p.relics.push(it.art);if(R.on)R.on();glow=Math.max(glow,1.2);msg('유물 획득 — '+R.n+': '+R.d);}});}
   else{const u=UPG.find(u=>u.id===it.art);Object.assign(entry,{n:'비전서: '+u.n,d:u.d,f:()=>{u.f();p.ups[u.id]=(p.ups[u.id]||0)+1;}});}
   return entry;
 }
+function renderAsc(){
+  const top=save.asc||0;show('ascRow',top>0);if(!top)return;
+  const lv=save.ascSel=Math.floor(clamp(save.ascSel||0,0,top));
+  $('ascDown').disabled=lv<=0;$('ascUp').disabled=lv>=top;
+  $('ascName').innerHTML=lv?'<b>'+ascText(lv)+'</b> · 영혼 보상 +'+Math.round(ASC_SOUL*lv*100)+'%':ascText(0)+' <span class="small">(최대 '+top+'단계 해금)</span>';
+  $('ascDesc').textContent=lv?ascRules(lv).join(' · '):'추가 조건 없이 시작합니다';
+}
+function stepAsc(d){save.ascSel=Math.floor(clamp((save.ascSel||0)+d,0,save.asc||0));persist();renderAsc();}
 function updateRunMenu(){
+  renderAsc();
   let data=null,error=false;try{data=readRun();}catch(e){error=true;}
   show('continueBtn',!!data);
   $('startBtn').innerHTML=(data?'새 원정 시작':'모험 시작')+' <span class="button-arrow" aria-hidden="true">↗</span>';
-  $('runSaveLine').textContent=data?'저장된 원정: 지하 '+data.floorN+'층 · Lv.'+data.player.lv+' · 체력 '+Math.ceil(data.player.hp)+' / '+data.player.maxhp+'\n새 원정을 시작하면 이 저장을 대체합니다.':error?'저장된 원정을 읽을 수 없습니다. 영구 강화 기록은 유지됩니다.':fileGame?fileHint:'원정과 설정은 이 브라우저의 쿠키에 자동 저장됩니다.';
+  $('runSaveLine').textContent=data?'저장된 원정: '+(data.player.asc?ascText(data.player.asc)+' · ':'')+'지하 '+data.floorN+'층 · Lv.'+data.player.lv+' · 체력 '+Math.ceil(data.player.hp)+' / '+data.player.maxhp+'\n새 원정을 시작하면 이 저장을 대체합니다.':error?'저장된 원정을 읽을 수 없습니다. 영구 강화 기록은 유지됩니다.':fileGame?fileHint:'원정과 설정은 이 브라우저의 쿠키에 자동 저장됩니다.';
   if(storageNotice)$('runSaveLine').textContent+='\n'+storageNotice;
   if(runEndError)$('runSaveLine').textContent+='\n'+runEndError;
 }
+let ascUnlocked=0;
 function renderWinStats(){
   const t=Math.floor(p.time);
-  $('winStat').innerHTML='지하 100층, 심연의 가장 깊은 곳에서 군주가 무너졌습니다.<br>레벨 <b>'+p.lv+'</b> · 처치 <b>'+p.kills+'</b> · 시간 <b>'+Math.floor(t/60)+'분 '+(t%60)+'초</b><br><span class="small">무한 모드에서는 보스가 더 강해져 돌아옵니다</span>';
+  $('winStat').innerHTML='지하 100층, 심연의 가장 깊은 곳에서 군주가 무너졌습니다.<br>레벨 <b>'+p.lv+'</b> · 처치 <b>'+p.kills+'</b> · 시간 <b>'+Math.floor(t/60)+'분 '+(t%60)+'초</b>'+(p.asc?'<br>'+ascText(p.asc)+' 정복 · 영혼 보상 +'+Math.round(ASC_SOUL*p.asc*100)+'%':'')+(ascUnlocked?'<br><b style="color:#e27b68">심연 '+ascUnlocked+'단계 해금</b> — '+ASC[ascUnlocked].n+': '+ASC[ascUnlocked].d:'')+'<br><span class="small">무한 모드에서는 보스가 더 강해져 돌아옵니다</span>';
 }
 function resumeRun(){
   let d;try{d=readRun();}catch(e){updateRunMenu();return false;}if(!d){updateRunMenu();return false;}
-  clearInput();initAudio();if(AC&&AC.state==='suspended')AC.resume();
+  clearInput();initAudio();if(AC&&AC.state==='suspended')AC.resume();tut=null;
   p=d.player;floorN=d.floorN;themeI=d.themeI;map.set(d.map);seen.set(d.seen);light.set(d.light);
   p.moveVX=p.moveVY=0;
   rooms=d.rooms;exitRoom=rooms[d.exitRoom];enemies=d.enemies;boss=d.bossIndex>=0?enemies[d.bossIndex]:d.boss;
@@ -4568,9 +5037,11 @@ function startGame(){
   runId=newRunId();runSaveT=0;runEndError='';runSaveFailed=false;
   upgSource='';
   initAudio();if(AC&&AC.state==='suspended')AC.resume();
-  p=newPlayer();floorN=1;rerollCost=15;msgs=[];hintI=0;panel=null;genLevel();
+  p=newPlayer();p.asc=Math.floor(clamp(save.ascSel||0,0,save.asc||0));if(ascOn(7)){p.maxhp-=20;p.hp=p.maxhp;}
+  floorN=1;rerollCost=15;msgs=[];hintI=0;panel=null;genLevel();
   state='play';
-  msg('지하 1층 — '+THEMES[themeI].name);lock();saveRun();
+  startTut();
+  msg('지하 1층 — '+THEMES[themeI].name);if(p.asc)msg(ascText(p.asc)+' — 영혼 보상 +'+Math.round(ASC_SOUL*p.asc*100)+'%');lock();saveRun();
 }
 // 능력 선택 화면을 연 곳: ''은 레벨업, 'altar'는 피의 제단.
 let upgSource='';
@@ -4694,7 +5165,8 @@ function chooseUpg(i){
   saveRun();
 }
 function nextFloor(){
-  floorN++;genLevel();sfx('portal');
+  if(tut)finishTut();
+  floorN++;genLevel();sfx('portal');allyNextFloor();
   if(floorN===5)p.metrics.firstBossSeconds=Math.floor(p.time);
   msg('지하 '+floorN+'층 — '+floorLabel());
   if(floorN%10===1)msg('새로운 지역 — '+THEMES[themeI].name);
@@ -4706,12 +5178,13 @@ function nextFloor(){
 function enterPortal(){
   if(floorN===FINAL_FLOOR&&!p.won){
     p.won=true;checkAch();state='win';mouseL=false;unlock();sfx('win');
+    ascUnlocked=0;if(ascLv()>=(save.asc||0)&&(save.asc||0)<ASC_MAX){save.asc=ascLv()+1;save.ascSel=save.asc;ascUnlocked=save.asc;persist();}
     renderWinStats();saveRun();
     return;
   }
   nextFloor();
 }
-function soulsEarned(){return Math.round((floorN-1)*6+p.kills*.5+p.bossKills*25+(p.won?60:0));}
+function soulsEarned(){return Math.round(((floorN-1)*6+p.kills*.5+p.bossKills*25+(p.won?60:0))*ascSoulMul());}
 function endRun(){
   if(!p||p.ended)return 0;p.ended=true;
   const before={souls:save.souls,runs:save.runs,best:save.best,wins:save.wins,lastEndedRun:save.lastEndedRun,runHistory:save.runHistory};
@@ -4733,6 +5206,7 @@ function gameOver(){
   if(runEndError)$('overStat').innerHTML+='<br><span class="small">'+runEndError+'</span>';
 }
 function toTitle(){
+  tut=null;
   if(state!=='title')endRun();
   unlock();state='title';panel=null;p=newPlayer();p.ended=true;floorN=1;genLevel();showBest();
 }
@@ -4964,6 +5438,7 @@ function goodsArt(art,paint,brass,steel,leather,glass){
 
 // 지금은 살 수 없는 상품의 사유(최대 보유 등). 살 수 있으면 빈 문자열.
 function shopBlock(it){
+  if(it.kind==='relic')return p.relics.includes(it.art)?'이미 지닌 유물':'';
   if(it.kind==='tome')return shopTomeMaxed(it)?'최대 강화':'';
   if(it.kind==='goods'){const g=GOODS[it.art];return g&&g.block?g.block():'';}
   return '';
@@ -5072,7 +5547,7 @@ function syncSettings(){
     const label=$(input).value+'%';
     $(output).textContent=label;$(input).setAttribute('aria-valuetext',label);
   }
-  syncDisplaySettings();
+  syncDisplaySettings();syncTutBtn();
 }
 function syncDisplaySettings(){
   const shakePercent=Math.round(save.cameraShake*100),crossPercent=Math.round(save.crosshairScale*100);
@@ -5194,6 +5669,8 @@ function closeConfirm(run){
 $('confirmYes').addEventListener('click',()=>closeConfirm(true));
 $('confirmNo').addEventListener('click',()=>closeConfirm(false));
 function hasSavedRun(){try{return !!readRun();}catch(e){return false;}}
+$('ascDown').addEventListener('click',()=>stepAsc(-1));
+$('ascUp').addEventListener('click',()=>stepAsc(1));
 $('startBtn').addEventListener('click',()=>{
   if(hasSavedRun())askConfirm('저장된 원정이 있습니다. 새로 시작하면 저장된 원정은 사라집니다.','새로 시작',startGame);
   else startGame();
@@ -5231,6 +5708,7 @@ for(const [id,key,min,max] of [['shakeS','cameraShake',0,1],['crossS','crosshair
   });
   $(id).addEventListener('change',persist);
 }
+$('tutBtn').addEventListener('click',()=>{save.tut=!save.tut;persist();syncTutBtn();});
 $('fsBtn').addEventListener('click',()=>{try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen();}catch(e){}});
 
 /* ---------- 루프 ---------- */
@@ -5249,7 +5727,7 @@ function frame(t){
   requestAnimationFrame(frame);
 }
 if(!leavingFile){
-  loadProgress();importFileProgress(fileTransfer);resize();setRes(save.q);refreshControlHints();
+  loadProgress();importFileProgress(fileTransfer);resize();setRes(save.q);refreshControlHints();syncTutBtn();
   p=newPlayer();p.ended=true;genLevel();resize();showBest();
   requestAnimationFrame(frame);
 }
